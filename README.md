@@ -4,6 +4,8 @@ A Claude Code plugin that turns a text and, if you like, your own pictures and c
 
 ## What you get
 
+- **Two versions of every film:** landscape (16:9) and portrait (9:16), each with its own layout
+- **Platform check** for YouTube, Instagram, Facebook, LinkedIn and TikTok: length, file size, and text kept clear of buttons and captions
 - **Script** based on your text, with added sentences marked
 - **Natural AI voice** designed from a description, in ten languages
 - **Animation in step with the voice**, timed to single words
@@ -35,7 +37,7 @@ Describe what you want:
 
 > Make a two-minute explainer video in German from concept.md. Use the pictures in assets/. Calm male voice.
 
-Claude asks about open points, shows a short sample, and makes the full video once you approve it.
+Claude asks where you want to post it and about other open points, shows a short sample, and makes the full video once you approve it.
 
 ## Without Claude
 
@@ -49,7 +51,8 @@ $PY scripts/new_project.py ~/honeycomb
 $PY scripts/design_voice.py ~/honeycomb --only warm
 $PY scripts/speak.py ~/honeycomb
 $PY scripts/mix_audio.py ~/honeycomb
-$PY scripts/render.py ~/honeycomb --out honeycomb.mp4
+$PY scripts/render.py ~/honeycomb --out honeycomb      # honeycomb_landscape.mp4, honeycomb_portrait.mp4
+$PY scripts/check_video.py ~/honeycomb honeycomb
 ```
 
 ## Your responsibility

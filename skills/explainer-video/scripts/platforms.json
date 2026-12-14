@@ -1,0 +1,23 @@
+{
+ "checked": "2026-12-14",
+ "youtube": {
+  "landscape": {"name": "YouTube video", "max_seconds": 43200, "max_mb": 256000, "advise_seconds": 900, "advise": "accounts without phone verification stop at 15 minutes"},
+  "portrait": {"name": "YouTube Shorts", "max_seconds": 43200, "max_mb": 256000, "advise_seconds": 180, "advise": "longer than 3 minutes is no longer a Short", "safe": {"top": 0.15, "bottom": 0.35, "left": 0.045, "right": 0.178}}
+ },
+ "instagram": {
+  "landscape": {"name": "Instagram (landscape, shown small)", "min_seconds": 3, "max_seconds": 1200, "advise_seconds": 180, "advise": "longer than 3 minutes is not recommended to new viewers", "advise_mb": 300, "advise_mb_why": "limit when a posting tool uploads it"},
+  "portrait": {"name": "Instagram Reels", "min_seconds": 3, "max_seconds": 1200, "advise_seconds": 180, "advise": "longer than 3 minutes is not recommended to new viewers", "advise_mb": 300, "advise_mb_why": "limit when a posting tool uploads it", "safe": {"top": 0.14, "bottom": 0.35, "left": 0.06, "right": 0.06}}
+ },
+ "facebook": {
+  "landscape": {"name": "Facebook"},
+  "portrait": {"name": "Facebook Reels", "safe": {"top": 0.14, "bottom": 0.35, "left": 0.06, "right": 0.06}}
+ },
+ "linkedin": {
+  "landscape": {"name": "LinkedIn", "min_seconds": 3, "max_seconds": 900, "max_mb": 5000, "advise_seconds": 600, "advise": "company pages stop at 10 minutes"},
+  "portrait": {"name": "LinkedIn (portrait)", "min_seconds": 3, "max_seconds": 900, "max_mb": 5000, "advise_seconds": 600, "advise": "company pages stop at 10 minutes"}
+ },
+ "tiktok": {
+  "landscape": {"name": "TikTok (landscape, shown small)", "max_seconds": 3600, "advise_seconds": 600, "advise": "some accounts and posting tools stop at 10 minutes or less"},
+  "portrait": {"name": "TikTok", "max_seconds": 3600, "advise_seconds": 600, "advise": "some accounts and posting tools stop at 10 minutes or less", "safe": {"top": 0.125, "bottom": 0.345, "left": 0.112, "right": 0.112}}
+ }
+}

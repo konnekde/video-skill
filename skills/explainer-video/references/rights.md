@@ -19,4 +19,4 @@ This is practical guidance, not legal advice. Rules differ between countries.
 
 ## Before publishing
 
-Rendering a file for the user is not publishing it. Never upload the video yourself unless the user asks for it. Remind them of the open consents when you hand it over.
+Rendering a file for the user is not publishing it. Never upload the video yourself unless the user asks for it. Remind them of the open consents when you hand it over. Platforms also have their own rules for AI labels and music, see `platforms.md`.

@@ -8,6 +8,8 @@ from pathlib import Path
 import imageio_ffmpeg
 import numpy as np
 
+from platforms import FORMATS, NAMES
+
 FFMPEG = imageio_ffmpeg.get_ffmpeg_exe()
 LANGUAGES = {  # names used by the voice model -> codes used by the speech recogniser
     "English": "en", "German": "de", "French": "fr", "Spanish": "es", "Italian": "it",
@@ -29,6 +31,10 @@ def load_project(folder):
     config = read_json(folder / "project.json")
     if config["language"] not in LANGUAGES:
         raise SystemExit(f"project.json: language must be one of {', '.join(LANGUAGES)}")
+    if unknown := set(config["platforms"]) - set(NAMES):
+        raise SystemExit(f"project.json: unknown platform {', '.join(unknown)}; use {', '.join(NAMES)}")
+    if unknown := set(config.get("adjust", {})) - set(FORMATS):
+        raise SystemExit(f"project.json: adjust knows only {', '.join(FORMATS)}, not {', '.join(unknown)}")
     return folder, config
 
 
@@ -52,8 +58,8 @@ def load_scenes(folder, sample=0):
     return scenes[:sample] if sample else scenes
 
 
-def build_dir(folder, sample):
-    path = folder / "build" / ("sample" if sample else "full")
+def build_dir(folder, sample, form):
+    path = folder / "build" / ("sample" if sample else "full") / form
     path.mkdir(parents=True, exist_ok=True)
     return path
 

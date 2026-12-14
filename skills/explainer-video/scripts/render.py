@@ -1,9 +1,9 @@
 """Draws the film.
 
-render.py <project> --stills auto            contact sheet (end of each sentence) and layout check
+render.py <project> --stills auto            contact sheets (end of each sentence) and layout check
 render.py <project> --stills 3,12.5,27       stills at chosen seconds
-render.py <project> --out talk.mp4           full video; refuses to overwrite an existing file
-Add --sample for the sample built with mix_audio.py --sample N.
+render.py <project> --out talk               talk_landscape.mp4 and talk_portrait.mp4; never overwrites
+Both formats are drawn unless --format names one. Add --sample for the sample built with mix_audio.py --sample N.
 """
 import argparse
 import os
@@ -18,6 +18,7 @@ from PIL import Image, ImageDraw
 from playwright.sync_api import sync_playwright
 
 from common import FFMPEG, build_dir, load_project, read_json
+from platforms import FORMATS
 
 
 def shoot(job):
@@ -56,8 +57,8 @@ def stills(folder, timings, build, choice):
     target.mkdir()
     shoot((folder, timings, list(enumerate(times)), target, False))
 
-    files, columns = sorted(target.glob("*.jpg")), 3
-    width = 640
+    files = sorted(target.glob("*.jpg"))
+    columns, width = (3, 640) if timings["width"] > timings["height"] else (6, 320)
     height = round(width * timings["height"] / timings["width"])
     for page in range(0, len(files), 12):
         part = files[page:page + 12]
@@ -108,6 +109,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("project")
     parser.add_argument("--sample", action="store_true")
+    parser.add_argument("--format", choices=FORMATS)
     parser.add_argument("--stills")
     parser.add_argument("--out")
     parser.add_argument("--workers", type=int, default=max(1, min(14, (os.cpu_count() or 4) - 2)))
@@ -115,15 +117,19 @@ if __name__ == "__main__":
     if bool(args.stills) == bool(args.out):
         parser.error("give either --stills or --out")
     project, _ = load_project(args.project)
-    build = build_dir(project, args.sample)
-    if not (build / "timings.json").exists():
-        sys.exit("No timings: run mix_audio.py first")
-    data = read_json(build / "timings.json")
-    if args.stills:
-        stills(project, data, build, args.stills)
-        check_layout(project, data, min(args.workers, 6))
-    else:
-        out = (project / args.out).resolve()
-        if out.exists():
+    jobs = []
+    for form in [args.format] if args.format else FORMATS:
+        build = build_dir(project, args.sample, form)
+        if not (build / "timings.json").exists():
+            sys.exit(f"No timings for {form}: run mix_audio.py first" + (" with --sample N" if args.sample else ""))
+        out = (project / f"{(args.out or '').removesuffix('.mp4')}_{form}.mp4").resolve()
+        if args.out and out.exists():
             sys.exit(f"{out} exists; choose a new name so the earlier version is kept")
-        video(project, data, build, out, args.workers)
+        jobs.append((build, read_json(build / "timings.json"), out))
+    for build, data, out in jobs:
+        print(f"== {data['format']}, {data['width']}x{data['height']}", flush=True)
+        if args.stills:
+            stills(project, data, build, args.stills)
+            check_layout(project, data, min(args.workers, 6))
+        else:
+            video(project, data, build, out, args.workers)

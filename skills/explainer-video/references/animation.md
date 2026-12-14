@@ -8,7 +8,18 @@ Contents: how it works, functions, picture ideas, clips, layout rules, look.
 
 Everything must therefore depend only on `t`. Do not use CSS transitions, timers, `Date` or `Math.random`. Use `random(seed)` for repeatable chance.
 
-`options.stage: true` gives a spotlight background. `W` and `H` are the picture size. Place things relative to them so that portrait formats work.
+`options.stage: true` gives a spotlight background. 
+
+Every scene is built twice, for landscape (1920x1080) and portrait (1080x1920):
+
+| Name | Meaning |
+|---|---|
+| `W`, `H` | Picture size |
+| `PORTRAIT` | `true` in the portrait version |
+| `pick(a, b)` | `a` in landscape, `b` in portrait. Works for numbers and whole option objects. |
+| `SAFE.x`, `.y`, `.w`, `.h` | Area that no chosen platform covers with buttons or captions |
+
+Landscape usually puts text on the left and the picture on the right. Portrait puts them one above the other inside `SAFE`: for example the headline at `SAFE.y` and the picture below it. Rows of three or more become columns or a grid. The lower third of the portrait picture is covered by captions in most apps, so use it only for the lower part of pictures or for background.
 
 ## Times
 
@@ -29,7 +40,7 @@ An unknown word is an error on purpose: it shows that script and animation have 
 
 An element begins to appear at `at` and is fully there about 0.5 s later. It begins to leave at `until` and is gone 0.4 s later. To swap two elements, give the new one the same `at` as the old one's `until`. They then cross-fade without an empty picture. If both are text in the same place, let the old one leave about 0.3 s earlier.
 
-Common options: `x, y, w, h, size` (pixels), `at`, `until`, `rise` (pixels travelled while appearing), `color`, `align`, `css`, `overlap: true` (intended overlap, skipped by the layout check).
+Common options: `x, y, w, h, size` (pixels), `at`, `until`, `rise` (pixels travelled while appearing), `color`, `align`, `css`, `overlap: true` (intended overlap, skipped by the layout check), `outside: true` (text that may lie outside `SAFE`).
 
 | Function | Use |
 |---|---|
@@ -83,8 +94,8 @@ Then use `s.clip('steps', {x, y, w, at})`. The clip has no sound. Look at its fr
 
 ## Layout rules
 
-- Keep a margin of about 6 % on each side.
-- Text sizes at 1080 pixels height: headline 84 to 130, keyword 56 to 96, small text at least 34.
+- Keep all text inside `SAFE`, in both formats.
+- Text sizes in both formats: headline 84 to 130, keyword 56 to 96, small text at least 34.
 - Give a text `until` when another one takes its place. Overlaps happen mostly at these changes.
 - Translated text is often a third longer. Check the widest line.
 - In serif fonts with old-style figures, a "1" can look like a Roman "I". Use `css: 'font-family:var(--body)'` for numbers.

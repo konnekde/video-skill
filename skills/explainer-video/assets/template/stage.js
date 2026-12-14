@@ -13,7 +13,10 @@ const px = v => typeof v === 'number' ? v + 'px' : v;
 const FADE = 0.7;                 // cross-fade between scenes, seconds
 const definitions = {};
 const live = [];
-let film, W, H;
+let film, W, H;                   // timings, picture width and height
+let PORTRAIT;                     // true for the 9:16 version
+let SAFE;                         // {x, y, w, h}: no platform covers this area with buttons or captions
+const pick = (landscape, portrait) => PORTRAIT ? portrait : landscape;
 
 /** Registers a scene. id matches script.md; build(s) places the elements; options.stage adds a spotlight. */
 function scene(id, options, build) {
@@ -58,6 +61,7 @@ class Scene {
     if (o.css) s.cssText += ';' + o.css;
     el.dataset.kind = kind;
     if (o.overlap) el.dataset.overlap = 1;                                 // intended overlap: skip in the layout check
+    if (o.outside) el.dataset.outside = 1;                                 // may lie outside the safe area
     (o.parent || this.el).append(el);
     const item = { el, at: o.at ?? this.in, until: o.until, rise: o.rise ?? 45, draw: o.draw, start: this.in };
     this.items.push(item);
@@ -77,7 +81,7 @@ class Scene {
   words(sentence, o = {}) {
     const s = this.sentences[sentence];
     const item = this.text(s.words.map(w => `<span class="w">${w.text} </span>`).join(''),
-      { w: W * 0.45, at: s.start - 0.3, rise: 0, ...o });
+      { w: pick(W * 0.45, SAFE.w), at: s.start - 0.3, rise: 0, ...o });
     const spans = [...item.el.children];
     item.draw = t => spans.forEach((e, i) => {
       const a = arrive(ramp(t, s.words[i].start - 0.08, 0.5));
@@ -201,12 +205,11 @@ class Scene {
     const el = document.createElement('div');
     el.style.cssText = 'position:absolute;inset:0;background:var(--bg);opacity:0;z-index:9';
     this.add(el, { at: start, rise: 0 }, 'cover');
-    const total = lines.reduce((sum, l) => sum + l[1] * gap, 0);
-    let y = (H - total) / 2;
-    lines.forEach(([text, size, color], i) => {
-      this.text(text, { parent: el, x: W * 0.06, w: W * 0.88, y, size, color, align: 'center', at: start + 0.4 + i * 0.25 });
-      y += size * gap;
-    });
+    const items = lines.map(([text, size, color], i) =>
+      this.text(text, { parent: el, x: SAFE.x, w: SAFE.w, size, color, align: 'center', at: start + 0.4 + i * 0.25 }));
+    const heights = items.map((item, i) => item.el.offsetHeight + lines[i][1] * (gap - 1.1));   // long lines may wrap
+    let y = SAFE.y + (SAFE.h - heights.reduce((a, b) => a + b, 0)) / 2;
+    items.forEach((item, i) => { item.el.style.top = y + 'px'; y += heights[i]; });
   }
 
   /** Own drawing code, called with (t) for every frame in which the scene is visible. */
@@ -228,7 +231,8 @@ class Scene {
 }
 
 async function init(timings) {
-  film = timings; W = film.width; H = film.height;
+  film = timings; W = film.width; H = film.height; SAFE = film.safe; PORTRAIT = H > W;
+  document.body.classList.toggle('portrait', PORTRAIT);
   document.body.style.width = W + 'px';
   document.body.style.height = H + 'px';
   await Promise.all([...document.fonts].map(f => f.load()));
@@ -244,7 +248,7 @@ async function init(timings) {
 
 async function draw(t) { for (const s of live) await s.draw(t); }
 
-/** Layout problems visible at time t: cut-off text, overlapping text, text on a picture edge, empty scene. */
+/** Layout problems visible at time t: cut-off text, text under platform buttons, overlapping text, text on a picture edge, empty scene. */
 function inspect(t) {
   const s = live.findLast(x => t >= x.in + FADE), found = [];
   if (!s || t > s.out) return found;
@@ -264,6 +268,7 @@ function inspect(t) {
   const shared = (a, b) => Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
   texts.forEach(([e, r], i) => {
     if (r.left < 0 || r.top < 0 || r.right > W || r.bottom > H) found.push(`${name(e)} leaves the picture`);
+    else if (PORTRAIT && !e.dataset.outside && (r.left < SAFE.x - 2 || r.top < SAFE.y - 2 || r.right > SAFE.x + SAFE.w + 2 || r.bottom > SAFE.y + SAFE.h + 2)) found.push(`${name(e)} is outside the safe area, buttons or captions may cover it`);
     if (e.scrollWidth > e.clientWidth + 2 && e.style.width) found.push(`${name(e)} is wider than its box`);
     if (e.dataset.overlap) return;
     for (const [f, q] of texts.slice(i + 1)) if (!f.dataset.overlap && shared(r, q) > 0.01 * Math.min(r.width * r.height, q.width * q.height)) found.push(`${name(e)} overlaps ${name(f)}`);

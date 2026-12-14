@@ -1,6 +1,6 @@
 """Picks the best take per scene, measures word times, adds music.  mix_audio.py <project> [--sample N] [--take s03=101]
 
-Writes build/<full|sample>/audio.wav, timings.json (drives the animation) and subtitles.srt.
+Writes audio.wav, timings.json (drives the animation) and subtitles.srt to build/<full|sample>/<landscape|portrait>/.
 """
 import argparse
 import difflib
@@ -11,6 +11,7 @@ import numpy as np
 import music
 from common import (build_dir, decode_audio, differences, load_project, load_scenes, normalise, read_json, recognise,
                     recogniser, write_json)
+from platforms import FORMATS, print_verdicts, safe_area
 
 RATE = 24000
 parser = argparse.ArgumentParser(description=__doc__)
@@ -57,7 +58,7 @@ forced = dict(item.split("=") for item in args.take)
 pace = config["pace"]
 count_words = config["language"] not in ("Chinese", "Japanese")  # no spaces, so words per minute means nothing
 model = recogniser()
-clock, parts, timeline = config["intro"], [], []
+chosen = []
 for scene in scenes:
     if scene["id"] not in index:
         raise SystemExit(f"{scene['id']} has no takes: run speak.py")
@@ -76,40 +77,63 @@ for scene in scenes:
         raise SystemExit(f"{scene['id']}: no usable take; rerun speak.py --only {scene['id']} --force --seed 200")
     score, _, wpm, path, times = max(candidates, key=lambda c: c[:2])
     tempo = float(np.clip(pace["max"] / wpm, 0.88, 1))  # slow down rushed takes; below 0.88 it becomes audible
-    audio = decode_audio(path, RATE, tempo)
     print(f"  -> {path.name}, tempo {tempo:.2f}" + ("   CHECK: low match, listen to it" if score < 0.9 else ""))
+    chosen.append((scene, path, times, tempo))
 
-    loud = np.flatnonzero(abs(audio) > 0.01)
-    first = max(0, loud[0] - 480)
-    audio = audio[first:loud[-1] + 2400].copy()
-    audio[-1200:] *= np.linspace(1, 0, 1200)
-    audio *= 0.12 / np.sqrt(np.mean(audio[abs(audio) > 0.02] ** 2))  # same loudness in every scene
-    length = len(audio) / RATE
-    place = lambda x: round(min(clock + length, max(clock, clock + x / tempo - first / RATE)), 3)
-    timeline.append(dict(id=scene["id"], title=scene["title"], start=round(clock, 3), end=round(clock + length, 3),
-                         sentences=[dict(text=s["text"], start=place(b), end=place(e),
-                                         words=[dict(text=w, start=place(x)) for w, x in words])
-                                    for s, (b, e, words) in zip(scene["sentences"], times)]))
-    parts.append((clock, audio))
-    clock += length + config["gap"]
-total = clock - config["gap"] + config["outro"]
 
-voice = np.zeros(int(total * RATE))
-for start, audio in parts:
-    i = int(start * RATE)
-    voice[i:i + len(audio)] += audio
-voice = np.tanh(voice * 1.1) * 0.8
-mix = voice + music.bed(config["music"], folder, voice, timeline, RATE)
-mix *= np.clip((total - np.arange(len(mix)) / RATE) / 1.5, 0, 1)
+def assemble(form):
+    """Writes sound, timings and subtitles of one format. project.json > adjust can shorten it."""
+    adjust = config.get("adjust", {}).get(form, {})
+    intro, gap, outro = (adjust.get(k, config[k]) for k in ("intro", "gap", "outro"))
+    clock, parts, timeline = intro, [], []
+    for scene, path, times, tempo in chosen:
+        if scene["id"] in adjust.get("skip", []):
+            continue
+        speed = tempo * adjust.get("speed", 1)
+        audio = decode_audio(path, RATE, speed)
+        loud = np.flatnonzero(abs(audio) > 0.01)
+        first = max(0, loud[0] - 480)
+        audio = audio[first:loud[-1] + 2400].copy()
+        audio[-1200:] *= np.linspace(1, 0, 1200)
+        audio *= 0.12 / np.sqrt(np.mean(audio[abs(audio) > 0.02] ** 2))  # same loudness in every scene
+        length = len(audio) / RATE
 
-out = build_dir(folder, args.sample)
-with wave.open(str(out / "audio.wav"), "wb") as f:
-    f.setnchannels(1)
-    f.setsampwidth(2)
-    f.setframerate(RATE)
-    f.writeframes((np.clip(mix, -1, 1) * 32767).astype("<i2").tobytes())
-write_json(out / "timings.json", dict(duration=round(total, 3), width=config["width"], height=config["height"],
-                                      fps=config["fps"], scenes=timeline))
+        def place(x):
+            return round(min(clock + length, max(clock, clock + x / speed - first / RATE)), 3)
+
+        timeline.append(dict(id=scene["id"], title=scene["title"], start=round(clock, 3), end=round(clock + length, 3),
+                             sentences=[dict(text=s["text"], start=place(b), end=place(e),
+                                             words=[dict(text=w, start=place(x)) for w, x in words])
+                                        for s, (b, e, words) in zip(scene["sentences"], times)]))
+        parts.append((clock, audio))
+        clock += length + gap
+    total = clock - gap + outro
+
+    voice = np.zeros(int(total * RATE))
+    for start, audio in parts:
+        i = int(start * RATE)
+        voice[i:i + len(audio)] += audio
+    voice = np.tanh(voice * 1.1) * 0.8
+    mix = voice + music.bed(config["music"], folder, voice, timeline, RATE)
+    mix *= np.clip((total - np.arange(len(mix)) / RATE) / 1.5, 0, 1)
+
+    out = build_dir(folder, args.sample, form)
+    with wave.open(str(out / "audio.wav"), "wb") as f:
+        f.setnchannels(1)
+        f.setsampwidth(2)
+        f.setframerate(RATE)
+        f.writeframes((np.clip(mix, -1, 1) * 32767).astype("<i2").tobytes())
+    width, height = FORMATS[form]
+    write_json(out / "timings.json", dict(duration=round(total, 3), format=form, width=width, height=height,
+                                          fps=config["fps"], safe=safe_area(config["platforms"], form), scenes=timeline))
+    sentences = [s for scene in timeline for s in scene["sentences"]]
+    (out / "subtitles.srt").write_text("\n".join(
+        f"{i}\n{stamp(s['start'])} --> {stamp(s['end'])}\n{s['text']}\n" for i, s in enumerate(sentences, 1)),
+        encoding="utf-8")
+    print(f"\n{form}: {total:.1f} s -> {out}")
+    if not args.sample:
+        print_verdicts(config["platforms"], form, total)
+    return sentences
 
 
 def stamp(x):
@@ -117,9 +141,8 @@ def stamp(x):
     return f"{ms // 3600000:02d}:{ms // 60000 % 60:02d}:{ms // 1000 % 60:02d},{ms % 1000:03d}"
 
 
-sentences = [s for scene in timeline for s in scene["sentences"]]
-(out / "subtitles.srt").write_text("\n".join(
-    f"{i}\n{stamp(s['start'])} --> {stamp(s['end'])}\n{s['text']}\n" for i, s in enumerate(sentences, 1)), encoding="utf-8")
-print(f"{total:.1f} s -> {out}")
+for form in FORMATS:
+    sentences = assemble(form)
+print("\nSentences (portrait):")
 for s in sentences:
     print(f"{s['start']:7.2f} {s['end']:7.2f}  {s['text']}")

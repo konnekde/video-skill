@@ -1,4 +1,12 @@
 __pycache__/
 *.pyc
-*-workspace/
 evals/results/
+
+# Test projects and generated media
+test-workspace/
+*-workspace/
+*.mp4
+*.mov
+*.webm
+*.wav
+*.mp3
