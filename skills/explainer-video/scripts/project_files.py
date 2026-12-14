@@ -10,7 +10,10 @@ LANGUAGES = {  # names used by the voice model -> codes used by the speech recog
     "English": "en", "German": "de", "French": "fr", "Spanish": "es", "Italian": "it",
     "Portuguese": "pt", "Russian": "ru", "Chinese": "zh", "Japanese": "ja", "Korean": "ko",
 }
-ENGINES = ("local", "mistral")
+ENGINES = {  # who can speak -> how to record; references/voice.md explains how to add another one
+    "local": "run speak.py",
+    "mistral": "call record_scenes of the mistral-voice server",
+}
 
 
 def read_json(path):

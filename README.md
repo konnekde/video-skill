@@ -48,8 +48,16 @@ Claude asks for the folder with your material, the folder for the results, the s
 Use this if you have no strong graphics card, or like the voices better.
 
 1. Create an API key at [console.mistral.ai](https://console.mistral.ai).
-2. Enter it in Claude Code with `/plugin configure explainer-video@video-skill`. Claude Code keeps it in its credential store. It is never shown to Claude.
-3. Tell Claude that Mistral Studio should speak.
+2. Start the proxy in your own terminal, not through Claude, and leave it open. It asks for the key without showing it. Needs Node.js 22 or newer.
+
+   ```bash
+   node skills/explainer-video/scripts/mistral_proxy.js      # in a clone; Claude tells you the path of an installed plugin
+   ```
+3. Tell Claude that Mistral Studio should speak. Stop the proxy with Ctrl+C when the video is done.
+
+**Claude never gets the key.** The proxy keeps it in memory only, writes it to no file, and adds it to the encrypted connection to Mistral. Programs on your computer can use the proxy to list voices and generate speech, nothing else, and only up to 50,000 characters per start (about $0.65, change it with `--limit`). Do not put the key into an environment variable or a command line, because other programs can read it there.
+
+This protects against a program that looks around. It is no protection against one that attacks your user account, for example by changing the proxy file before you start it.
 
 Your script is then sent to Mistral, and Mistral charges you for it: [$13 per million characters](https://docs.mistral.ai/models/voxtral-mini-tts-3-0) in December 2026, so about 10 cents for a three-minute video with three takes per scene. Pictures and videos stay on your computer.
 
@@ -80,7 +88,7 @@ ln -s ../../.githooks/pre-commit .git/hooks/pre-commit
 
 The same scan runs on GitHub over the whole history, and nothing is released if it finds something.
 
-The tests need no key and no setup: `python3 -m unittest discover tests`.
+The tests need no key and no setup: `python3 -m unittest discover tests` and `node --test tests/`.
 
 ## Releases
 

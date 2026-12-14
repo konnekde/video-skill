@@ -1,7 +1,7 @@
 """MCP server that records the narration with Mistral Studio (Voxtral TTS). Claude Code starts it with the plugin.
 
-Mistral's own MCP server (api.mistral.ai/mcp) has no speech tool, so this one calls the speech API and writes the
-audio straight into the project. The key comes from the plugin settings or MISTRAL_API_KEY and is sent only to Mistral.
+Mistral's own MCP server (api.mistral.ai/mcp) has no speech tool, so this one uses the speech API and writes the audio
+straight into the project. It never sees the API key: it talks to mistral_proxy.js, which the user starts and which adds it.
 Standard library only, so the server runs before setup.sh. Protocol: JSON-RPC, one message per line.
 """
 import base64
@@ -14,11 +14,12 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from pathlib import Path
 
 from project_files import LANGUAGES, add_takes, load_project, read_json, scenes_to_record
 
-API = os.environ.get("MISTRAL_API_URL") or "https://api.mistral.ai"
-KEY = os.environ.get("MISTRAL_VOICE_KEY") or os.environ.get("MISTRAL_API_KEY") or ""
+PROXY = f"http://127.0.0.1:{os.environ.get('MISTRAL_PROXY_PORT') or 8377}"
+START = f'node "{Path(__file__).resolve().parent / "mistral_proxy.js"}"'
 MODEL = "voxtral-mini-tts-3-0"
 DOLLARS_PER_MILLION = 13  # characters; docs.mistral.ai/models/voxtral-mini-tts-3-0, checked 2026-12-14
 ATTEMPTS = 4
@@ -28,21 +29,13 @@ class VoiceError(Exception):
     """A problem the user can solve; its text is shown as it is."""
 
 
-class NoRedirect(urllib.request.HTTPRedirectHandler):
-    def redirect_request(self, *args):  # a redirect would carry the key to another address
-        return None
-
-
-OPENER = urllib.request.build_opener(NoRedirect)
+OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))  # a company proxy has no business on localhost
 
 
 def call(path, body=None):
     """GET, or POST with a body. Waits and repeats when Mistral is busy."""
-    if not KEY:
-        raise VoiceError("No Mistral API key. The user can enter it with /plugin configure explainer-video@video-skill, "
-                         "or set MISTRAL_API_KEY before starting Claude Code. Never ask for the key in the chat.")
-    request = urllib.request.Request(API + path, data=json.dumps(body).encode() if body else None, headers={
-        "Authorization": f"Bearer {KEY}", "Content-Type": "application/json", "User-Agent": "explainer-video-skill"})
+    request = urllib.request.Request(PROXY + path, data=json.dumps(body).encode() if body else None,
+                                     headers={"Content-Type": "application/json"})
     for attempt in range(1, ATTEMPTS + 1):
         try:
             with OPENER.open(request, timeout=300) as answer:
@@ -51,7 +44,10 @@ def call(path, body=None):
             problem, busy = explain(error), error.code == 429 or error.code >= 500
             wait = error.headers.get("Retry-After", "")
         except (urllib.error.URLError, TimeoutError, ConnectionError) as error:
-            problem, busy, wait = f"Mistral cannot be reached: {getattr(error, 'reason', error)}", True, ""
+            if isinstance(getattr(error, "reason", error), ConnectionRefusedError):
+                raise VoiceError(f"The Mistral proxy is not running. Ask the user to start it in their own terminal: {START}\n"
+                                 "It asks them for the API key. Do not start it yourself, and never ask for the key.") from None
+            problem, busy, wait = f"No answer from the Mistral proxy: {getattr(error, 'reason', error)}", True, ""
         if not busy or attempt == ATTEMPTS:
             raise VoiceError(problem)
         time.sleep(min(60, int(wait)) if wait.isdigit() else 2 ** attempt)
@@ -65,7 +61,7 @@ def explain(error):
         text = text if isinstance(text, str) else json.dumps(text, ensure_ascii=False)
     except (ValueError, AttributeError):
         pass
-    hint = {401: " Check the API key in the plugin settings.", 402: " Check the billing of the Mistral account.",
+    hint = {401: " The user has to restart the proxy with a valid key.", 402: " Check the billing of the Mistral account.",
             404: " Use list_voices to find the ID of a voice."}.get(error.code, "")
     return f"Mistral answered {error.code}: {text[:400].rstrip('.')}.{hint}"
 

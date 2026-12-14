@@ -61,8 +61,10 @@ jobs:
           git ls-files -z '*.json' | xargs -0 -n 1 jq empty
 
       # Against a stand-in for Mistral, so no API key is needed.
-      - name: Test the Mistral voice server
-        run: python3 -m unittest discover tests
+      - name: Test the Mistral voice server and the proxy
+        run: |
+          python3 -m unittest discover tests
+          node --test tests/
 
       # Videos, sounds and fonts never belong in the repository. Pictures are
       # allowed only for the README (docs/) and as the plugin's icon.

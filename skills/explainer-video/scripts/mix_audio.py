@@ -9,7 +9,7 @@ import wave
 import numpy as np
 
 import music
-from common import (build_dir, decode_audio, differences, load_project, load_scenes, load_takes, normalise, recognise,
+from common import (ENGINES, build_dir, decode_audio, differences, load_project, load_scenes, load_takes, normalise, recognise,
                     recogniser, write_json)
 from platforms import FORMATS, print_verdicts, safe_area
 
@@ -61,7 +61,7 @@ model = recogniser()
 chosen = []
 for scene in scenes:
     if scene["id"] not in index:
-        raise SystemExit(f"{scene['id']} has no takes: {'call record_scenes' if config['voice_engine'] == 'mistral' else 'run speak.py'}")
+        raise SystemExit(f"{scene['id']} has no takes: {ENGINES[config['voice_engine']]}")
     candidates = []
     for name in index[scene["id"]]["files"]:
         path = folder / "takes" / name
@@ -74,9 +74,7 @@ for scene in scenes:
         if times and (scene["id"] not in forced or path.stem == f"{scene['id']}_{forced[scene['id']]}"):
             candidates.append((round(score, 2), -abs(wpm - pace["target"]), wpm, path, times))
     if not candidates:
-        raise SystemExit(f"{scene['id']}: no usable take; record more: " + (
-            f"record_scenes with only=[\"{scene['id']}\"] and force=true" if config["voice_engine"] == "mistral"
-            else f"speak.py --only {scene['id']} --force --seed 200"))
+        raise SystemExit(f"{scene['id']}: no usable take; {ENGINES[config['voice_engine']]} for this scene with \"force\"")
     score, _, wpm, path, times = max(candidates, key=lambda c: c[:2])
     tempo = float(np.clip(pace["max"] / wpm, 0.88, 1))  # slow down rushed takes; below 0.88 it becomes audible
     print(f"  -> {path.name}, tempo {tempo:.2f}" + ("   CHECK: low match, listen to it" if score < 0.9 else ""))

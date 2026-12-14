@@ -7,7 +7,7 @@ Files: takes/<scene>_<seed>.wav. With "voice_engine": "mistral", use the record_
 import argparse
 import hashlib
 
-from common import add_takes, load_project, read_json, scenes_to_record
+from common import ENGINES, add_takes, load_project, read_json, scenes_to_record
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("project")
@@ -19,8 +19,8 @@ parser.add_argument("--force", action="store_true")
 args = parser.parse_args()
 
 folder, config = load_project(args.project)
-if config["voice_engine"] == "mistral":
-    raise SystemExit('project.json has "voice_engine": "mistral": record with the record_scenes tool of mistral-voice')
+if (engine := config["voice_engine"]) != "local":
+    raise SystemExit(f'project.json has "voice_engine": "{engine}": {ENGINES[engine]}')
 voices = read_json(folder / "voices.json")
 reference = folder / "voice" / f"{config['voice']}.wav"
 if not reference.exists():

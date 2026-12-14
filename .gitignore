@@ -10,3 +10,6 @@ test-workspace/
 *.webm
 *.wav
 *.mp3
+
+# Local Claude Code data
+.claude/

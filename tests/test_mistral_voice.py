@@ -1,4 +1,4 @@
-"""Runs the mistral-voice server as Claude Code does (JSON-RPC over stdin) against a stand-in for Mistral.
+"""Runs the mistral-voice server as Claude Code does (JSON-RPC over stdin) against a stand-in for the proxy and Mistral.
 
 python3 -m unittest discover tests      needs neither a key nor setup.sh
 """
@@ -56,24 +56,20 @@ class VoiceServer(unittest.TestCase):
         self.project = Path(self.temp.name).resolve() / "film"
         shutil.copytree(SKILL / "assets/template", self.project)
         self.configure(voice_engine="mistral", voice="voice_591")
-        self.start(KEY)
-
-    def tearDown(self):
-        self.stop()
-        self.api.shutdown()
-        self.api.server_close()
-        self.temp.cleanup()
-
-    def start(self, key):
-        env = {k: v for k, v in os.environ.items() if k != "MISTRAL_API_KEY"}
-        env.update(MISTRAL_API_URL=f"http://127.0.0.1:{self.api.server_port}", MISTRAL_VOICE_KEY=key, PYTHONDONTWRITEBYTECODE="1")
+        env = dict(os.environ, MISTRAL_PROXY_PORT=str(self.api.server_port), MISTRAL_API_KEY=KEY, PYTHONDONTWRITEBYTECODE="1")
         self.server = subprocess.Popen([sys.executable, SKILL / "scripts/mistral_voice.py"], env=env, text=True,
                                        encoding="utf-8", stdin=subprocess.PIPE, stdout=subprocess.PIPE)
 
-    def stop(self):
+    def tearDown(self):
         self.server.stdin.close()
         self.server.wait(10)
         self.server.stdout.close()
+        self.stop_proxy()
+        self.temp.cleanup()
+
+    def stop_proxy(self):
+        self.api.shutdown()
+        self.api.server_close()
 
     def configure(self, **changes):
         path = self.project / "project.json"
@@ -113,7 +109,7 @@ class VoiceServer(unittest.TestCase):
         self.assertEqual((self.project / "takes/s01_m100.wav").read_bytes(), WAV)
         self.assertEqual(self.progress, [1, 2])
         header, body = Mistral.requests[0]
-        self.assertEqual(header, f"Bearer {KEY}")
+        self.assertIsNone(header)  # the key is the business of the proxy, even if one is in the environment
         self.assertEqual((body["voice_id"], body["response_format"]), ("voice_591", "wav"))
         self.assertIn("up to date", self.tool("record_scenes", project=str(self.project), sample=1)[1])
         self.tool("record_scenes", project=str(self.project), only=["s01"], takes=1, force=True)
@@ -153,14 +149,13 @@ class VoiceServer(unittest.TestCase):
         failed, text = self.tool("record_scenes", project=str(self.project), only=["s02"], takes=1)
         self.assertTrue(failed)
         self.assertIn("Voice 'x' not found. Use list_voices", text)
-        self.assertNotIn(KEY, text)
 
-    def test_missing_key_is_explained(self):
-        self.stop()
-        self.start("")
+    def test_missing_proxy_is_explained(self):
+        self.stop_proxy()
         failed, text = self.tool("list_voices")
         self.assertTrue(failed)
-        self.assertIn("No Mistral API key", text)
+        self.assertIn("proxy is not running", text)
+        self.assertIn("mistral_proxy.js", text)
 
 
 if __name__ == "__main__":

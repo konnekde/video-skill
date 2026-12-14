@@ -1,6 +1,6 @@
 # Voice
 
-Contents: local or Mistral, how the local voice works, Mistral Studio, describing a voice, pace, pronunciation, recorded voice, music.
+Contents: local or Mistral, Mistral Studio, another voice service, how the local voice works, describing a voice, pace, pronunciation, recorded voice, music.
 
 ## Local or Mistral Studio
 
@@ -21,7 +21,7 @@ Prices and voices were checked on 2026-12-14 at docs.mistral.ai.
 The plugin brings the MCP server `mistral-voice`. Mistral's own server (`api.mistral.ai/mcp`) has no speech tool.
 
 1. **Consent.** Use it only if the user agreed that the script goes to Mistral. Ask again if the text turns out to be confidential.
-2. **Key.** The user creates it at console.mistral.ai and enters it with `/plugin configure explainer-video@video-skill`. Never ask for it in the chat, and never write it into a project file.
+2. **Key.** The user creates it at console.mistral.ai and starts the proxy in **their own terminal**: `node <skill>/scripts/mistral_proxy.js` (Node.js 22 or newer). It asks for the key without showing it and keeps it in memory. Give the user this command with the full path. Never start the proxy yourself, not even with the `!` prefix: a program can read the memory of those it has started. Never ask for the key, and never look for it in variables, files or the shell history. The proxy only lists voices and generates speech, up to 50,000 characters per start (`--limit` changes that).
 3. **Setup.** `setup.sh --mistral` leaves out the local voice model.
 4. **Voices.** `list_voices` with the language. Then `try_voices` with two or three of them, so the user can listen to `voice/mistral-*.wav` and choose.
 5. **project.json:** `"voice_engine": "mistral"` and `"voice": "voice_481"`.
@@ -30,6 +30,19 @@ The plugin brings the MCP server `mistral-voice`. Mistral's own server (`api.mis
 Many languages have a single ready-made voice. German, for example, has only a female one. For another voice, use a reference recording: design one with `design_voice.py` (needs the full setup) or take a recording as described below, and set `"voice": "voice/warm.wav"`. The ending `.wav` or `.mp3` makes it a reference. It must lie inside the project.
 
 More takes: `record_scenes` with `only: ["s03"]` and `force: true`. Files are called `s03_m100.wav`, so `mix_audio.py --take s03=m101` picks one. Takes of the local voice stay on disk when you switch.
+
+## Another voice service
+
+Only `local` and `mistral` work today. If the user wants something else, say so plainly, and offer these two or a recorded voice (below). Do not send the script to a service that the user has not named.
+
+To add a service, for example when the user asks for it:
+
+1. Write a recorder that calls `scenes_to_record()` from `project_files.py`, saves one WAV per take as `takes/<scene>_<letter><number>.wav`, and registers each with `add_takes()`. The voice ID it passes must change with the service, model and voice. `mistral_voice.py` is the example.
+2. Add its name and the recording instruction to `ENGINES` in `project_files.py`.
+3. If it needs a key, keep it away from Claude as `mistral_proxy.js` does.
+4. Add a column to the table above, and the choice to the question in `SKILL.md`.
+
+Nothing else changes: `mix_audio.py` and all later steps only read `takes/`.
 
 ## How the local voice works
 

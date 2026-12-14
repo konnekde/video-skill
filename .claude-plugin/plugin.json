@@ -22,18 +22,7 @@
       "command": "python3",
       "args": [
         "${CLAUDE_PLUGIN_ROOT}/skills/explainer-video/scripts/mistral_voice.py"
-      ],
-      "env": {
-        "MISTRAL_VOICE_KEY": "${user_config.mistral_api_key}"
-      }
-    }
-  },
-  "userConfig": {
-    "mistral_api_key": {
-      "type": "string",
-      "title": "Mistral API key (optional)",
-      "description": "Only needed to record the voice with Mistral Studio instead of on this computer. Create one at console.mistral.ai.",
-      "sensitive": true
+      ]
     }
   }
 }
