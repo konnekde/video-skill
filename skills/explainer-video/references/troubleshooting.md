@@ -6,6 +6,10 @@
 | Chromium misses system libraries (Linux) | The user has to run `playwright install-deps chromium` with administrator rights. |
 | CUDA out of memory | Close other programs that use the card. The models need about 6 GB. Do not run two voice scripts at once. |
 | Messages about SoX, flash-attn, `pad_token_id`, `TRITON_…` or `_POSIX_C_SOURCE` | Harmless. |
+| `No module named 'torch'` or `'qwen_tts'` | Installed with `setup.sh --mistral`. Run `setup.sh` without it to add the local voice model. |
+| `No Mistral API key` although one was entered | Restart Claude Code, then check with `/mcp` that `mistral-voice` is connected. |
+| `mistral-voice` does not start | It needs `python3` 3.9 or newer on the `PATH`. |
+| `Mistral answered 429` | Rate limit of the account. The server already waits and repeats. Call `record_scenes` again later, finished takes are kept. |
 | `The source image cannot be decoded` | Wrong path in `scenes.js`, or a file type that browsers cannot show (HEIC, TIFF). Convert it to JPG or PNG. |
 | `"word" is not in sentence` | The script changed. Adapt `s.at(…)` to the new wording. |
 | `clip "…" not found` | Run `prepare_clip.py`. Deleting `build/` also deletes the prepared clips. |

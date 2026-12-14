@@ -19,6 +19,7 @@ Material under a share-alike or non-commercial licence can limit the licence of 
 - **Other people's work:** Pictures, clips, music and texts need permission, even when they are publicly visible online. Note who owns what.
 - **Social media clips:** Ask the user for the original file first. It has better quality and no overlays. Download only what the user has the right to use.
 - **Music inside clips** has its own rights. `prepare_clip.py` drops the sound.
+- **Online voice:** With `"voice_engine": "mistral"` the script goes to Mistral's servers. Ask first, above all for unpublished or confidential texts.
 - If something is unclear, leave the material out, say so, and list it as an open point. Do not decide silently in either direction.
 
 ## In the video

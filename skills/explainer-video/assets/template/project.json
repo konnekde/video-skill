@@ -6,6 +6,7 @@
  "video_licence": "",
  "fonts": {},
  "fps": 30,
+ "voice_engine": "local",
  "voice": "warm",
  "pace": {"target": 125, "max": 142},
  "music": {"style": "none", "gain": 1.0},

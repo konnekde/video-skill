@@ -54,11 +54,15 @@ jobs:
       # only the syntax is checked here. The skill checks each film itself.
       - name: Check the scripts
         run: |
-          python3 -m compileall -q skills
+          python3 -m compileall -q skills tests
           git ls-files -z '*.js' | xargs -0 -n 1 node --check
           git ls-files -z '*.sh' | xargs -0 -n 1 bash -n
           bash -n .githooks/pre-commit
           git ls-files -z '*.json' | xargs -0 -n 1 jq empty
+
+      # Against a stand-in for Mistral, so no API key is needed.
+      - name: Test the Mistral voice server
+        run: python3 -m unittest discover tests
 
       # Videos, sounds and fonts never belong in the repository. Pictures are
       # allowed only for the README (docs/) and as the plugin's icon.

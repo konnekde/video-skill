@@ -11,7 +11,7 @@
     {
       "name": "explainer-video",
       "source": "./",
-      "description": "Turns a text plus optional pictures and clips into a narrated, animated explainer video. Runs locally.",
+      "description": "Turns a text plus optional pictures and clips into a narrated, animated explainer video. Runs locally, with an optional voice from Mistral Studio.",
       "category": "media"
     }
   ]

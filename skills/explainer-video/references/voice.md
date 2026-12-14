@@ -1,13 +1,44 @@
 # Voice
 
-## How it works
+Contents: local or Mistral, how the local voice works, Mistral Studio, describing a voice, pace, pronunciation, recorded voice, music.
+
+## Local or Mistral Studio
+
+`voice_engine` in `project.json` decides who speaks. Everything after the recording is the same.
+
+| | `local` (default) | `mistral` |
+|---|---|---|
+| Where | This computer, Qwen3-TTS | Mistral's servers, Voxtral TTS 3 (public preview) |
+| Needs | About 17 GB and ideally an NVIDIA card | Account, API key and internet, setup with about 1 GB |
+| Cost | None | $13 per million characters. Three minutes with three takes: about 10 cents. |
+| Data | Stays here | The script, and the reference recording if one is used, are sent to Mistral |
+| Voice | Designed from a description | Chosen from a list, or copied from a reference recording |
+
+Prices and voices were checked on 2026-12-14 at docs.mistral.ai.
+
+## Recording with Mistral Studio
+
+The plugin brings the MCP server `mistral-voice`. Mistral's own server (`api.mistral.ai/mcp`) has no speech tool.
+
+1. **Consent.** Use it only if the user agreed that the script goes to Mistral. Ask again if the text turns out to be confidential.
+2. **Key.** The user creates it at console.mistral.ai and enters it with `/plugin configure explainer-video@video-skill`. Never ask for it in the chat, and never write it into a project file.
+3. **Setup.** `setup.sh --mistral` leaves out the local voice model.
+4. **Voices.** `list_voices` with the language. Then `try_voices` with two or three of them, so the user can listen to `voice/mistral-*.wav` and choose.
+5. **project.json:** `"voice_engine": "mistral"` and `"voice": "voice_481"`.
+6. **Record.** `record_scenes` with the absolute project path and `sample: 3`, later without `sample`. Then `mix_audio.py` as usual.
+
+Many languages have a single ready-made voice. German, for example, has only a female one. For another voice, use a reference recording: design one with `design_voice.py` (needs the full setup) or take a recording as described below, and set `"voice": "voice/warm.wav"`. The ending `.wav` or `.mp3` makes it a reference. It must lie inside the project.
+
+More takes: `record_scenes` with `only: ["s03"]` and `force: true`. Files are called `s03_m100.wav`, so `mix_audio.py --take s03=m101` picks one. Takes of the local voice stay on disk when you switch.
+
+## How the local voice works
 
 1. `design_voice.py` creates a synthetic voice from a written description (Qwen3-TTS VoiceDesign).
 2. `speak.py` uses that file as the reference for every scene (Qwen3-TTS Base), so the voice stays the same throughout.
 
 Describing the voice again for each scene would give a slightly different speaker every time.
 
-Languages: English, German, French, Spanish, Italian, Portuguese, Russian, Chinese, Japanese, Korean. German is the one tested at full length.
+Languages of the skill: English, German, French, Spanish, Italian, Portuguese, Russian, Chinese, Japanese, Korean. German is the one tested at full length.
 
 ## Describing a voice
 
@@ -38,7 +69,7 @@ Tell the user about words that stay doubtful, so they can listen to exactly thos
 
 A user can have the film spoken in their own voice. Put a clean recording of about 10 seconds at `voice/<name>.wav`, add its exact wording to `voices.json` under `"recordings": {"<name>": "…"}`, and set `"voice": "<name>"`.
 
-Do this only with the clear consent of the person whose voice it is. Do not copy the voice of a public figure or of anyone who has not agreed.
+Do this only with the clear consent of the person whose voice it is. With Mistral Studio the recording leaves the computer, so the consent must cover that too. Do not copy the voice of a public figure or of anyone who has not agreed.
 
 ## Music
 

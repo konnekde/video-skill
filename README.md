@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/konnekde/video-skill/actions/workflows/ci.yml/badge.svg)](https://github.com/konnekde/video-skill/actions/workflows/ci.yml)
 
-A Claude Code plugin that turns a text and, if you like, your own pictures and clips into a narrated, animated explainer video. Everything runs on your computer. No cloud service or API key is needed for voice or rendering.
+A Claude Code plugin that turns a text and, if you like, your own pictures and clips into a narrated, animated explainer video. Everything runs on your computer. No cloud service or API key is needed for voice or rendering. If you prefer, Mistral Studio can speak the text instead.
 
 ## What you get
 
@@ -10,6 +10,7 @@ A Claude Code plugin that turns a text and, if you like, your own pictures and c
 - **Platform check** for YouTube, Instagram, Facebook, LinkedIn and TikTok: length, file size, and text kept clear of buttons and captions
 - **Script** based on your text, with added sentences marked
 - **Natural AI voice** designed from a description, in ten languages
+- **Or a voice from Mistral Studio**, through the MCP server that comes with the plugin
 - **Animation in step with the voice**, timed to single words
 - **Your pictures and clips** with camera moves and effects
 - **Optional quiet music** that steps back while the narrator speaks
@@ -22,7 +23,7 @@ A Claude Code plugin that turns a text and, if you like, your own pictures and c
 |---|---|
 | System | Linux tested. macOS and Windows (WSL) untested. |
 | Graphics card | NVIDIA with 8 GB or more recommended. Works without, but speech is many times slower. |
-| Disk space | About 17 GB for tools and voice models |
+| Disk space | About 17 GB for tools and voice models, or about 1 GB with Mistral Studio |
 | Software | Python 3 with `venv`. Everything else is installed into `~/.cache/explainer-video`. |
 
 ## Install
@@ -40,7 +41,17 @@ Describe what you want:
 
 > Make a two-minute explainer video in German from concept.md. Use the pictures in assets/. Calm male voice.
 
-Claude asks for the folder with your material, the folder for the results, the source text, the platforms, the fonts you want and the licence of the video, shows a short sample, and makes the full video once you approve it.
+Claude asks for the folder with your material, the folder for the results, the source text, the platforms, who should speak, the fonts you want and the licence of the video, shows a short sample, and makes the full video once you approve it.
+
+## Voice from Mistral Studio
+
+Use this if you have no strong graphics card, or like the voices better.
+
+1. Create an API key at [console.mistral.ai](https://console.mistral.ai).
+2. Enter it in Claude Code with `/plugin configure explainer-video@video-skill`. Claude Code keeps it in its credential store. It is never shown to Claude.
+3. Tell Claude that Mistral Studio should speak.
+
+Your script is then sent to Mistral, and Mistral charges you for it: [$13 per million characters](https://docs.mistral.ai/models/voxtral-mini-tts-3-0) in December 2026, so about 10 cents for a three-minute video with three takes per scene. Pictures and videos stay on your computer.
 
 ## Without Claude
 
@@ -68,6 +79,8 @@ ln -s ../../.githooks/pre-commit .git/hooks/pre-commit
 ```
 
 The same scan runs on GitHub over the whole history, and nothing is released if it finds something.
+
+The tests need no key and no setup: `python3 -m unittest discover tests`.
 
 ## Releases
 

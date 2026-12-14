@@ -9,7 +9,7 @@ import wave
 import numpy as np
 
 import music
-from common import (build_dir, decode_audio, differences, load_project, load_scenes, normalise, read_json, recognise,
+from common import (build_dir, decode_audio, differences, load_project, load_scenes, load_takes, normalise, recognise,
                     recogniser, write_json)
 from platforms import FORMATS, print_verdicts, safe_area
 
@@ -53,7 +53,7 @@ def measure(words, sentences):
 
 folder, config = load_project(args.project)
 scenes = load_scenes(folder, args.sample)
-index = read_json(folder / "takes/index.json")
+index = load_takes(folder)
 forced = dict(item.split("=") for item in args.take)
 pace = config["pace"]
 count_words = config["language"] not in ("Chinese", "Japanese")  # no spaces, so words per minute means nothing
@@ -61,7 +61,7 @@ model = recogniser()
 chosen = []
 for scene in scenes:
     if scene["id"] not in index:
-        raise SystemExit(f"{scene['id']} has no takes: run speak.py")
+        raise SystemExit(f"{scene['id']} has no takes: {'call record_scenes' if config['voice_engine'] == 'mistral' else 'run speak.py'}")
     candidates = []
     for name in index[scene["id"]]["files"]:
         path = folder / "takes" / name
@@ -74,7 +74,9 @@ for scene in scenes:
         if times and (scene["id"] not in forced or path.stem == f"{scene['id']}_{forced[scene['id']]}"):
             candidates.append((round(score, 2), -abs(wpm - pace["target"]), wpm, path, times))
     if not candidates:
-        raise SystemExit(f"{scene['id']}: no usable take; rerun speak.py --only {scene['id']} --force --seed 200")
+        raise SystemExit(f"{scene['id']}: no usable take; record more: " + (
+            f"record_scenes with only=[\"{scene['id']}\"] and force=true" if config["voice_engine"] == "mistral"
+            else f"speak.py --only {scene['id']} --force --seed 200"))
     score, _, wpm, path, times = max(candidates, key=lambda c: c[:2])
     tempo = float(np.clip(pace["max"] / wpm, 0.88, 1))  # slow down rushed takes; below 0.88 it becomes audible
     print(f"  -> {path.name}, tempo {tempo:.2f}" + ("   CHECK: low match, listen to it" if score < 0.9 else ""))

@@ -1,6 +1,6 @@
 ---
 name: explainer-video
-description: Creates narrated, fully animated explainer videos (MP4) from a text, document or idea, optionally with the user's own pictures and video clips. Always delivers a landscape (16:9) and a portrait (9:16) version and checks them against the limits of YouTube, Instagram, Facebook, LinkedIn and TikTok. Covers script, natural-sounding AI voice, word-synchronised animation, quiet music, rendering and quality checks, all running locally. Use this skill whenever the user wants an explainer or explanatory video, a TED-talk-style or keynote-style video, a narrated animation, a video version of a document, article, concept or method, a voice-over video, a product or course intro, a Reel, Short or TikTok that explains something, or wants to change such a video (other voice, pace, wording, music, pictures), even if they only say "make a video out of this".
+description: Creates narrated, fully animated explainer videos (MP4) from a text, document or idea, optionally with the user's own pictures and video clips. Always delivers a landscape (16:9) and a portrait (9:16) version and checks them against the limits of YouTube, Instagram, Facebook, LinkedIn and TikTok. Covers script, natural-sounding AI voice, word-synchronised animation, quiet music, rendering and quality checks, all running locally, or with a voice from Mistral Studio if the user prefers. Use this skill whenever the user wants an explainer or explanatory video, a TED-talk-style or keynote-style video, a narrated animation, a video version of a document, article, concept or method, a voice-over video, a product or course intro, a Reel, Short or TikTok that explains something, or wants to change such a video (other voice, pace, wording, music, pictures), even if they only say "make a video out of this".
 ---
 
 # Explainer video
@@ -18,6 +18,8 @@ PY=~/.cache/explainer-video/venv/bin/python   # or the path that setup printed
 
 `<skill>` is the folder of this file. Setup needs about 8 GB, and the two voice models another 9 GB on first use, so tell the user before starting. An NVIDIA card with 8 GB or more is the tested path. Without one, speech works but is many times slower.
 
+If the user wants the voice from **Mistral Studio** (question in step 1), run `setup.sh --mistral` instead. It needs only about 1 GB and no graphics card.
+
 If a step fails, read `references/troubleshooting.md` first.
 
 ## Workflow
@@ -26,7 +28,7 @@ If a step fails, read `references/troubleshooting.md` first.
 
 Read the source text completely. Look at all pictures and clips before you plan: `import_assets.py` (step 2) makes an overview of them.
 
-Ask the user everything that is open in one go, leaving out what they have already answered. The first six are always needed, so never settle them silently:
+Ask the user everything that is open in one go, leaving out what they have already answered. The first seven are always needed, so never settle them silently:
 
 - **Material folder.** In which folder are the pictures, clips, logos and music? Or is there no material?
 - **Work folder.** Where shall the project and the finished videos go? Suggest a place, for example `<source folder>/video`, but let the user decide.
@@ -34,12 +36,13 @@ Ask the user everything that is open in one go, leaving out what they have alrea
 - **Fonts.** Which fonts does the user want for headings and body text? They may have brand fonts (ask for the files and what the licence allows). If they have no preference, suggest two or three pairs that suit the topic, and let them choose. None are bundled.
 - **Licence.** Who owns the text and the other material, and may it be used in a video? Under which licence should the finished video appear, for example all rights reserved or CC BY 4.0?
 - **Platforms.** Ask where the video will be posted: YouTube, Instagram, Facebook, LinkedIn, TikTok, or all of them (default). The answer sets the length, and how much of the portrait picture must stay free for buttons and captions. Read `references/platforms.md`.
+- **Who speaks.** On this computer (free, private, about 17 GB, ideally an NVIDIA card) or Mistral Studio (API key, a few cents, no big download, but the script is sent to Mistral)? See `references/voice.md`.
 - **Use of each asset.** If you would leave a supplied picture or clip out, say so now and why. Users notice a missing asset and rightly ask about it.
 - **Rights and consent**, if recognisable people or other people's material appear. See `references/rights.md`.
 - **Language** and **voice** (male, female, mood).
 - **Music**: none, soft pad, clave, or the user's own file.
 
-If the user does not want questions, choose sensible defaults (material from the folder of the source text, work in a new subfolder `video` there, Cormorant Garamond with Lato) and name them in the hand-over. Never guess consent or licences: leave the material out, or list the licence as open.
+If the user does not want questions, choose sensible defaults (material from the folder of the source text, work in a new subfolder `video` there, the local voice, Cormorant Garamond with Lato) and name them in the hand-over. Never guess consent or licences: leave the material out, or list the licence as open.
 
 ### 2. Create the project and write the script
 
@@ -84,7 +87,8 @@ Picture: what is on screen and what moves.
 | `source`, `video_licence` | Text the film is based on, its licence, and the licence of the film. `check_video.py` reports them as open while they are empty. |
 | `fonts` | Written by `get_fonts.py` |
 | `platforms` | Where the film will be posted |
-| `voice` | Name of the file in `voice/` |
+| `voice_engine` | `local`, or `mistral` if the user agreed to send the script to Mistral |
+| `voice` | Local: name of the file in `voice/`. Mistral: voice ID, or a reference such as `voice/warm.wav`. |
 | `pace` | Desired and highest words per minute |
 | `music` | `style` (`none`, `pad`, `clave` or a file path) and `gain` |
 | `intro`, `gap`, `outro` | Seconds before the first word, between scenes, after the last word. The defaults add about 8 s in total, so shorten them for very short videos. |
@@ -105,6 +109,8 @@ $PY <skill>/scripts/render.py <project> --sample --stills auto
 $PY <skill>/scripts/render.py <project> --sample --out sample      # sample_landscape.mp4, sample_portrait.mp4
 $PY <skill>/scripts/check_video.py <project> sample --sample
 ```
+
+With Mistral Studio, the tools of the `mistral-voice` server replace the first two scripts: `list_voices` and `try_voices` instead of `design_voice.py`, `record_scenes` instead of `speak.py`. Everything from `mix_audio.py` on is the same. Read `references/voice.md` first.
 
 If the source is so short that the sample already covers all of it, say so and treat the sample as the first version.
 
@@ -156,6 +162,7 @@ Leave `subtitles.srt` in `build/full/<format>/` and mention it. A subtitle file 
 | One sentence is wrong | Edit `script.md`, then `speak.py`, `mix_audio.py`, stills, render. Check that on-screen text uses the new wording too. |
 | A take sounds odd | `speak.py --only s03 --force --seed 200` adds new takes. `mix_audio.py --take s03=101` picks the take `takes/s03_101.wav`. |
 | Voice unnatural or rushed | Design a new voice, or change `pace` in `project.json`. See `references/voice.md`. |
+| Local voice instead of Mistral, or the other way round | Change `voice_engine` and `voice`, record again, then `mix_audio.py`, stills, render. Older takes stay on disk. |
 | Music too loud or shrill | Lower `music.gain`, change `music.style`, or use `"none"`. |
 | Other fonts | `get_fonts.py` again, then stills: other fonts need other widths. |
 | Other platforms | Change `platforms` in `project.json`, then run `mix_audio.py`, stills and render again: the safe area may differ. |
@@ -169,6 +176,6 @@ Users may edit project files between turns, so read the current state before you
 - `references/animation.md`: functions for `scenes.js`, picture ideas, layout rules. Read before writing scenes.
 - `references/layout-checks.md`: what `measure_layout.py` finds, how to fix it, and how to arrange portrait scenes. Read before writing portrait scenes and when there are findings.
 - `references/platforms.md`: which version goes where, limits with sources, safe area. Read when planning the length and before the hand-over.
-- `references/voice.md`: voice descriptions, pace, pronunciation, using a recorded voice.
+- `references/voice.md`: local voice or Mistral Studio, voice descriptions, pace, pronunciation, using a recorded voice.
 - `references/rights.md`: consent, credits, labelling the AI voice. Read when people or other people's material appear, and before publishing.
 - `references/troubleshooting.md`: known errors and their fixes.
