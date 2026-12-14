@@ -1,0 +1,137 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  # The version the plugin was checked with; raise it on purpose.
+  CLAUDE_CODE_VERSION: 2.1.346
+  DISABLE_AUTOUPDATER: '1'
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+
+      - name: Install Claude Code
+        run: |
+          npm install --global "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}"
+          claude --version
+
+      # With a marketplace.json beside it, `validate .` checks only the
+      # marketplace; name both manifests so the skill is checked too.
+      - name: Validate the plugin and the marketplace
+        run: |
+          claude plugin validate --strict .claude-plugin/plugin.json
+          claude plugin validate --strict .claude-plugin/marketplace.json
+
+      # Voice and rendering need a graphics card and about 17 GB of models, so
+      # only the syntax is checked here. The skill checks each film itself.
+      - name: Check the scripts
+        run: |
+          python3 -m compileall -q skills
+          git ls-files -z '*.js' | xargs -0 -n 1 node --check
+          git ls-files -z '*.sh' | xargs -0 -n 1 bash -n
+          git ls-files -z '*.json' | xargs -0 -n 1 jq empty
+
+      # Videos, sounds and fonts never belong in the repository. Pictures are
+      # allowed only for the README (docs/) and as the plugin's icon.
+      - name: Refuse media files
+        run: |
+          media=$(git ls-files | grep -iE '\.(mp4|mov|webm|mkv|m4v|avi|wav|mp3|m4a|flac|ogg|woff2?|ttf|otf|png|jpe?g|gif|webp|heic)$' \
+            | grep -vE '^(docs/.*|\.claude-plugin/icon)\.(png|jpe?g|gif|webp)$' || true)
+          if [ -n "$media" ]; then
+            echo "::error::Media files do not belong in this repository:"; echo "$media"; exit 1
+          fi
+
+  # Every push to main that passes the checks is released: the version in
+  # plugin.json is bumped, committed and tagged, and a GitHub release is made.
+  # Installs from this repo's marketplace (`/plugin marketplace add
+  # konnekde/video-skill`) pick the new version up on their next update.
+  release:
+    needs: check
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    concurrency:
+      group: release
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Work out the next version
+        id: version
+        run: |
+          current=$(jq -r .version .claude-plugin/plugin.json)
+          last_tag=$(git describe --tags --abbrev=0 --match 'v*' 2>/dev/null || true)
+          if [ -z "$last_tag" ]; then
+            # First release: publish the version plugin.json already names.
+            next=$current
+          else
+            log=$(git log --format='%s%n%b' "$last_tag"..HEAD)
+            if [ -z "$(git rev-list "$last_tag"..HEAD)" ]; then
+              echo "Nothing since $last_tag."; echo "skip=true" >> "$GITHUB_OUTPUT"; exit 0
+            fi
+            IFS=. read -r major minor patch <<< "${last_tag#v}"
+            if grep -qE '^[a-z]+(\(.+\))?!:|BREAKING CHANGE' <<< "$log"; then
+              next="$((major + 1)).0.0"
+            elif grep -qE '^feat(\(.+\))?:' <<< "$log"; then
+              next="$major.$((minor + 1)).0"
+            else
+              next="$major.$minor.$((patch + 1))"
+            fi
+            # A version already bumped by hand in plugin.json is never lowered.
+            next=$(printf '%s\n' "$next" "$current" | sort -V | tail -n 1)
+          fi
+          # A rewritten history can leave a tag behind on a commit main no
+          # longer holds: stop with a clear message rather than retag.
+          if git rev-parse -q --verify "refs/tags/v$next" > /dev/null; then
+            if [ "$(git rev-parse "v$next^{commit}")" = "$(git rev-parse HEAD)" ]; then
+              echo "v$next already tags HEAD."; echo "skip=true" >> "$GITHUB_OUTPUT"; exit 0
+            fi
+            echo "::error::Tag v$next exists but is not in main's history; move or delete it, then re-run."
+            exit 1
+          fi
+          echo "Releasing $next (last tag: ${last_tag:-none}, plugin.json: $current)"
+          echo "next=$next" >> "$GITHUB_OUTPUT"
+          echo "last_tag=$last_tag" >> "$GITHUB_OUTPUT"
+
+      - name: Commit the version and tag it
+        if: steps.version.outputs.skip != 'true'
+        env:
+          NEXT: ${{ steps.version.outputs.next }}
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          jq --arg v "$NEXT" '.version = $v' .claude-plugin/plugin.json > plugin.json.tmp
+          mv plugin.json.tmp .claude-plugin/plugin.json
+          if ! git diff --quiet; then
+            git commit -am "chore(release): v$NEXT"
+          fi
+          git tag "v$NEXT"
+          git push origin HEAD:main "v$NEXT"
+
+      - name: Create the GitHub release
+        if: steps.version.outputs.skip != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NEXT: ${{ steps.version.outputs.next }}
+        run: |
+          gh release create "v$NEXT" --title "v$NEXT" --generate-notes \
+            --notes "Install: \`/plugin marketplace add konnekde/video-skill\`, then \`/plugin install explainer-video@video-skill\`. Update: \`/plugin marketplace update video-skill\`."

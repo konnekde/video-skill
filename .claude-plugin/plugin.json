@@ -2,6 +2,18 @@
   "name": "explainer-video",
   "version": "0.3.0",
   "description": "Turns a text plus optional pictures and clips into a narrated, animated explainer video. Runs locally.",
+  "author": {
+    "name": "konnekde",
+    "email": "356625633+konnekde@users.noreply.github.com",
+    "url": "https://github.com/konnekde"
+  },
+  "repository": "https://github.com/konnekde/video-skill",
   "license": "Apache-2.0",
-  "keywords": ["video", "explainer", "animation", "text-to-speech", "narration"]
+  "keywords": [
+    "video",
+    "explainer",
+    "animation",
+    "text-to-speech",
+    "narration"
+  ]
 }

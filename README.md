@@ -1,5 +1,7 @@
 # video-skill
 
+[![CI](https://github.com/konnekde/video-skill/actions/workflows/ci.yml/badge.svg)](https://github.com/konnekde/video-skill/actions/workflows/ci.yml)
+
 A Claude Code plugin that turns a text and, if you like, your own pictures and clips into a narrated, animated explainer video. Everything runs on your computer. No cloud service or API key is needed for voice or rendering.
 
 ## What you get
@@ -28,7 +30,7 @@ A Claude Code plugin that turns a text and, if you like, your own pictures and c
 In Claude Code:
 
 ```
-/plugin marketplace add /path/to/video-skill
+/plugin marketplace add konnekde/video-skill
 /plugin install explainer-video@video-skill
 ```
 
@@ -56,6 +58,18 @@ $PY scripts/mix_audio.py ~/honeycomb
 $PY scripts/render.py ~/honeycomb --out honeycomb      # honeycomb_landscape.mp4, honeycomb_portrait.mp4
 $PY scripts/check_video.py ~/honeycomb honeycomb
 ```
+
+## Releases
+
+Every push to `main` that passes the checks is released. The release job bumps the version in `.claude-plugin/plugin.json` from the commit messages since the last tag, commits it, tags `vX.Y.Z` and creates a GitHub release:
+
+| Commits since the last release | Bump |
+|---|---|
+| `feat!:` or `BREAKING CHANGE` | major |
+| `feat:` | minor |
+| anything else | patch |
+
+Installed copies get the new version with `/plugin marketplace update video-skill`. The checks refuse videos, sounds and fonts. Pictures are allowed only in `docs/`, for this README.
 
 ## Your responsibility
 
