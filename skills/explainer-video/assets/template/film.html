@@ -1,0 +1,33 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+@font-face{font-family:Head;font-weight:600;src:url(fonts/cormorant-garamond-latin-600-normal.woff2)}
+@font-face{font-family:Head;font-weight:700;src:url(fonts/cormorant-garamond-latin-700-normal.woff2)}
+@font-face{font-family:Head;font-style:italic;font-weight:600;src:url(fonts/cormorant-garamond-latin-600-italic.woff2)}
+@font-face{font-family:Body;font-weight:400;src:url(fonts/lato-latin-400-normal.woff2)}
+@font-face{font-family:Body;font-weight:700;src:url(fonts/lato-latin-700-normal.woff2)}
+/* Theme: take these colours from the supplied pictures. */
+:root{--bg:#0d1417;--spot:#2c4650;--fg:#f6f1e6;--muted:#b9c4c6;--accent:#ffb84d;
+ --head:Head,"Noto Serif","Noto Serif CJK SC",serif;--body:Body,"Noto Sans","Noto Sans CJK SC",sans-serif}
+*{box-sizing:border-box;margin:0}
+body{overflow:hidden;background:var(--bg);color:var(--fg);font-family:var(--head);font-variant-numeric:lining-nums}
+.scene{position:absolute;inset:0;overflow:hidden;visibility:hidden;background:var(--bg)}
+.scene.stage{background:radial-gradient(ellipse 60% 75% at 68% 50%,var(--spot),var(--bg))}
+.text{position:absolute;font-weight:700;line-height:1.1;opacity:0}
+.text .w{display:inline-block;white-space:pre}
+.media{position:absolute;overflow:hidden;opacity:0}
+.media img{position:absolute;left:0;top:0;transform-origin:0 0;max-width:none}
+.card{position:absolute;opacity:0;background:var(--fg);color:var(--bg);border-radius:12px;padding:32px 26px;
+ font-weight:700;line-height:1.12;hyphens:auto;box-shadow:0 30px 60px #0008}
+.card:before{content:"";display:block;width:60px;height:5px;margin-bottom:28px;background:var(--accent)}
+.accent{color:var(--accent)}
+svg{position:absolute;overflow:visible}
+</style>
+</head>
+<body>
+<script src="stage.js"></script>
+<script src="scenes.js"></script>
+</body>
+</html>

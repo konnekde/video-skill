@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: change-request-voice-pace
+expected_outcome: |
+  A concrete plan that fixes the cause of the pacing problem and the auto-loaded subtitles.

@@ -1,0 +1,13 @@
+{
+ "title": "Why honeycombs are hexagonal",
+ "language": "English",
+ "width": 1920,
+ "height": 1080,
+ "fps": 30,
+ "voice": "warm",
+ "pace": {"target": 125, "max": 142},
+ "music": {"style": "none", "gain": 1.0},
+ "intro": 1.6,
+ "gap": 0.9,
+ "outro": 5.5
+}

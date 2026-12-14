@@ -1,0 +1,13 @@
+{
+  "name": "video-skill",
+  "owner": { "name": "video-skill contributors" },
+  "metadata": { "description": "Narrated, animated explainer videos with Claude Code." },
+  "plugins": [
+    {
+      "name": "explainer-video",
+      "source": "./",
+      "description": "Turns a text plus optional pictures and clips into a narrated, animated explainer video. Runs locally.",
+      "category": "media"
+    }
+  ]
+}

@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: asks-about-assets-and-consent
+expected_outcome: |
+  Claude clarifies the open points in one go before producing anything.

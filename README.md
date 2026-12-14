@@ -1,0 +1,61 @@
+# video-skill
+
+A Claude Code plugin that turns a text and, if you like, your own pictures and clips into a narrated, animated explainer video. Everything runs on your computer. No cloud service or API key is needed for voice or rendering.
+
+## What you get
+
+- **Script** based on your text, with added sentences marked
+- **Natural AI voice** designed from a description, in ten languages
+- **Animation in step with the voice**, timed to single words
+- **Your pictures and clips** with camera moves and effects
+- **Optional quiet music** that steps back while the narrator speaks
+- **Checks** for overlapping text, black gaps, sound level and spoken wording
+
+## Requirements
+
+| | |
+|---|---|
+| System | Linux tested. macOS and Windows (WSL) untested. |
+| Graphics card | NVIDIA with 8 GB or more recommended. Works without, but speech is many times slower. |
+| Disk space | About 17 GB for tools and voice models |
+| Software | Python 3 with `venv`. Everything else is installed into `~/.cache/explainer-video`. |
+
+## Install
+
+In Claude Code:
+
+```
+/plugin marketplace add /path/to/video-skill
+/plugin install explainer-video@video-skill
+```
+
+## Use
+
+Describe what you want:
+
+> Make a two-minute explainer video in German from concept.md. Use the pictures in assets/. Calm male voice.
+
+Claude asks about open points, shows a short sample, and makes the full video once you approve it.
+
+## Without Claude
+
+The scripts also work by hand. This builds the included example film:
+
+```bash
+cd skills/explainer-video
+bash scripts/setup.sh
+PY=~/.cache/explainer-video/venv/bin/python
+$PY scripts/new_project.py ~/honeycomb
+$PY scripts/design_voice.py ~/honeycomb --only warm
+$PY scripts/speak.py ~/honeycomb
+$PY scripts/mix_audio.py ~/honeycomb
+$PY scripts/render.py ~/honeycomb --out honeycomb.mp4
+```
+
+## Your responsibility
+
+Use only material you have the rights to, ask the people shown, and label the voice as AI-generated. Copy a real voice only with that person's consent.
+
+## Licence
+
+Apache License 2.0, see [LICENSE](LICENSE). The fonts in the template are under the SIL Open Font License, with their licence texts next to them. The voice models (Qwen3-TTS), the speech recogniser and Chromium are downloaded separately and have their own licences.

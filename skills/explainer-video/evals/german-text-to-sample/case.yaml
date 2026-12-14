@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: german-text-to-sample
+expected_outcome: |
+  A short German sample video with voice and animation that stays true to the text.
