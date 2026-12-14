@@ -9,6 +9,7 @@ import re
 import subprocess
 
 from common import FFMPEG, build_dir, differences, load_project, load_scenes, normalise, read_json, recognise, recogniser
+from measure_layout import fingerprint
 from platforms import CHECKED, FORMATS, print_verdicts
 
 parser = argparse.ArgumentParser(description=__doc__)
@@ -56,6 +57,13 @@ def check(video, timings, model):
         report(score > 0.9, f"{timing['id']} spoken text matches {score:.0%}")
         for passage in differences(said, heard) if config["language"] not in ("Chinese", "Japanese") else []:
             print(f"      LISTEN around {timing['start']:.0f}-{timing['end']:.0f} s: {passage}")
+    build = build_dir(folder, args.sample, timings["format"])
+    report_file = build / "layout/report.json"
+    layout = read_json(report_file) if report_file.exists() else None
+    if not layout or layout["fingerprint"] != fingerprint(folder, build) or layout["platforms"] != config["platforms"]:
+        report(False, "layout was not measured since the last change: run measure_layout.py")
+    else:
+        report(not layout["findings"], f"layout: {len(layout['findings'])} finding(s)")
     megabytes = video.stat().st_size / 1e6
     print(f"Platform limits, {duration:.0f} s and {megabytes:.0f} MB (last checked {CHECKED}):")
     problems += print_verdicts(config["platforms"], timings["format"], duration, megabytes)
@@ -74,5 +82,8 @@ model = recogniser()
 for video, timings in jobs:
     print("==", video.name)
     check(video, timings, model)
+missing = [label for label, value in (("source.text", config["source"]["text"]), ("source.licence", config["source"]["licence"]),
+                                      ("video_licence", config["video_licence"])) if not value]
+report(not missing, f"licences recorded in project.json: {'missing ' + ', '.join(missing) + ' - ask the user' if missing else 'yes'}")
 print(f"{problems} point(s) to check")
 raise SystemExit(bool(problems))

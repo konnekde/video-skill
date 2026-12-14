@@ -18,13 +18,14 @@ from PIL import Image, ImageDraw
 from playwright.sync_api import sync_playwright
 
 from common import FFMPEG, build_dir, load_project, read_json
+from measure_layout import measure
 from platforms import FORMATS
 
 
 def shoot(job):
-    """Draws the given moments in one browser. Returns layout findings."""
-    folder, timings, frames, target, inspect = job
-    errors, findings = [], []
+    """Draws the given moments in one browser."""
+    folder, timings, frames, target = job
+    errors = []
     with sync_playwright() as p:
         browser = p.chromium.launch(executable_path=os.environ.get("CHROMIUM") or None,
                                     args=["--allow-file-access-from-files"])
@@ -36,14 +37,10 @@ def shoot(job):
         page.evaluate("z => init(z)", timings)
         for n, t in frames:
             page.evaluate("t => draw(t)", t)
-            if inspect:
-                findings += [(t, f) for f in page.evaluate("t => inspect(t)", t)]
-            if target:
-                page.screenshot(path=f"{target}/{n:06d}.jpg", type="jpeg", quality=96)
+            page.screenshot(path=f"{target}/{n:06d}.jpg", type="jpeg", quality=96)
         browser.close()
     if errors:
         raise RuntimeError("; ".join(errors))
-    return findings
 
 
 def stills(folder, timings, build, choice):
@@ -55,7 +52,7 @@ def stills(folder, timings, build, choice):
     target = build / "stills"
     shutil.rmtree(target, ignore_errors=True)
     target.mkdir()
-    shoot((folder, timings, list(enumerate(times)), target, False))
+    shoot((folder, timings, list(enumerate(times)), target))
 
     files = sorted(target.glob("*.jpg"))
     columns, width = (3, 640) if timings["width"] > timings["height"] else (6, 320)
@@ -72,26 +69,13 @@ def stills(folder, timings, build, choice):
         print("Contact sheet:", name)
 
 
-def check_layout(folder, timings, workers):
-    times = [(i, i / 4) for i in range(int(timings["duration"] * 4))]  # four looks per second
-    with ProcessPoolExecutor(workers) as pool:
-        found = sum(pool.map(shoot, [(folder, timings, times[i::workers], None, True) for i in range(workers)]), [])
-    spans = {}
-    for t, finding in sorted(found):
-        spans.setdefault(finding, []).append(t)
-    spans = {f: at for f, at in spans.items() if len(at) > 1}  # a single hit is just a quick change of text
-    for finding, at in spans.items():
-        print(f"LAYOUT {at[0]:.2f}-{at[-1]:.2f} s  {finding}")
-    print(f"Layout check: {len(spans)} finding(s)")
-
-
 def video(folder, timings, build, out, workers):
     fps = timings["fps"]
     count = round(timings["duration"] * fps)
     frames = [(i, i / fps) for i in range(count)]
     with tempfile.TemporaryDirectory(dir=build) as tmp:
         with ProcessPoolExecutor(workers) as pool:
-            list(pool.map(shoot, [(folder, timings, frames[i::workers], tmp, False) for i in range(workers)]))
+            list(pool.map(shoot, [(folder, timings, frames[i::workers], tmp) for i in range(workers)]))
         if len(list(Path(tmp).glob("*.jpg"))) != count:
             raise SystemExit("Some frames are missing; nothing was written")
         subprocess.run([
@@ -116,7 +100,9 @@ if __name__ == "__main__":
     args = parser.parse_args()
     if bool(args.stills) == bool(args.out):
         parser.error("give either --stills or --out")
-    project, _ = load_project(args.project)
+    project, config = load_project(args.project)
+    if not (project / "fonts/fonts.css").exists():
+        sys.exit("No fonts yet: ask the user which fonts to use, then run get_fonts.py")
     jobs = []
     for form in [args.format] if args.format else FORMATS:
         build = build_dir(project, args.sample, form)
@@ -130,6 +116,6 @@ if __name__ == "__main__":
         print(f"== {data['format']}, {data['width']}x{data['height']}", flush=True)
         if args.stills:
             stills(project, data, build, args.stills)
-            check_layout(project, data, min(args.workers, 6))
+            measure(project, data, build, config["platforms"], min(args.workers, 8))
         else:
             video(project, data, build, out, args.workers)

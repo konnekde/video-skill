@@ -11,7 +11,8 @@ A Claude Code plugin that turns a text and, if you like, your own pictures and c
 - **Animation in step with the voice**, timed to single words
 - **Your pictures and clips** with camera moves and effects
 - **Optional quiet music** that steps back while the narrator speaks
-- **Checks** for overlapping text, black gaps, sound level and spoken wording
+- **Layout measurement** that finds covered, unreadable, colliding, tiny or too briefly shown text, with a marked picture for each finding
+- **Checks** for black gaps, sound level and spoken wording
 
 ## Requirements
 
@@ -37,7 +38,7 @@ Describe what you want:
 
 > Make a two-minute explainer video in German from concept.md. Use the pictures in assets/. Calm male voice.
 
-Claude asks where you want to post it and about other open points, shows a short sample, and makes the full video once you approve it.
+Claude asks for the folder with your material, the folder for the results, the source text, the platforms, the fonts you want and the licence of the video, shows a short sample, and makes the full video once you approve it.
 
 ## Without Claude
 
@@ -48,6 +49,7 @@ cd skills/explainer-video
 bash scripts/setup.sh
 PY=~/.cache/explainer-video/venv/bin/python
 $PY scripts/new_project.py ~/honeycomb
+$PY scripts/get_fonts.py ~/honeycomb --heading "Cormorant Garamond" --body Lato
 $PY scripts/design_voice.py ~/honeycomb --only warm
 $PY scripts/speak.py ~/honeycomb
 $PY scripts/mix_audio.py ~/honeycomb
@@ -61,4 +63,4 @@ Use only material you have the rights to, ask the people shown, and label the vo
 
 ## Licence
 
-Apache License 2.0, see [LICENSE](LICENSE). The fonts in the template are under the SIL Open Font License, with their licence texts next to them. The voice models (Qwen3-TTS), the speech recogniser and Chromium are downloaded separately and have their own licences.
+Apache License 2.0, see [LICENSE](LICENSE). No fonts are included. Those you choose are downloaded with their licence texts. The voice models (Qwen3-TTS), the speech recogniser and Chromium are downloaded separately and have their own licences.

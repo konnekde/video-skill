@@ -28,4 +28,4 @@ write_json(folder / "project.json", config)
 voices = read_json(folder / "voices.json")
 voices["designs"] = {n: d.replace("A native", f"A native {args.language}", 1) for n, d in voices["designs"].items()}
 write_json(folder / "voices.json", voices)
-print(f"Created {folder.resolve()} - next: write script.md, voices.json and scenes.js")
+print(f"Created {folder.resolve()} - next: fill in source and video_licence in project.json, run get_fonts.py,\nthen write script.md, voices.json and scenes.js")

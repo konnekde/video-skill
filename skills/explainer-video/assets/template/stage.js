@@ -248,32 +248,99 @@ async function init(timings) {
 
 async function draw(t) { for (const s of live) await s.draw(t); }
 
-/** Layout problems visible at time t: cut-off text, text under platform buttons, overlapping text, text on a picture edge, empty scene. */
+// ---- Measuring, used by measure_layout.py ----
+
+const opacityOf = e => { let o = 1; for (; e && e !== document.body; e = e.parentElement) o *= +getComputedStyle(e).opacity; return o; };
+const labelOf = e => e.textContent.replace(/\s+/g, ' ').trim().slice(0, 40);
+const corners = r => [r.left, r.top, r.right, r.bottom];
+
+/** Box of the letters: without the empty space above and below the line and beside short lines. */
+function inkBox(e) {
+  const range = document.createRange();
+  range.selectNodeContents(e);
+  const r = range.getBoundingClientRect(), trim = parseFloat(getComputedStyle(e).fontSize) * 0.14;
+  return new DOMRect(r.x, r.y + trim, r.width, Math.max(0, r.height - 2 * trim));
+}
+
+function visibleItems(t) {
+  const s = live.findLast(x => t >= x.in + FADE);
+  if (!s || t > s.out) return null;
+  const covered = s.items.some(i => i.el.dataset.kind === 'cover' && opacityOf(i.el) > 0.5);
+  const seen = s.items.filter(i => i.el.dataset.kind !== 'cover' && opacityOf(i.el) > 0.5 && (!covered || i.el.closest('[data-kind=cover]')));
+  return { s, seen };
+}
+
+/** Layout problems at time t as [{scene, kind, text, other, box, value}]. */
 function inspect(t) {
-  const s = live.findLast(x => t >= x.in + FADE), found = [];
-  if (!s || t > s.out) return found;
-  const opacity = e => { let o = 1; for (; e && e !== document.body; e = e.parentElement) o *= +getComputedStyle(e).opacity; return o; };
-  const covered = s.items.some(i => i.el.dataset.kind === 'cover' && opacity(i.el) > 0.5);
-  const seen = s.items.filter(i => i.el.dataset.kind !== 'cover' && opacity(i.el) > 0.5 && (!covered || i.el.closest('[data-kind=cover]')));
-  const box = e => {
-    if (e.dataset.kind !== 'text' || e.className === 'card') return e.getBoundingClientRect();
-    const range = document.createRange();
-    range.selectNodeContents(e);
-    const r = range.getBoundingClientRect(), trim = parseFloat(getComputedStyle(e).fontSize) * 0.14;
-    return new DOMRect(r.x, r.y + trim, r.width, r.height - 2 * trim);
-  };
-  const name = e => `"${e.textContent.trim().slice(0, 32) || e.dataset.kind}"`;
-  const texts = seen.filter(i => i.el.dataset.kind === 'text').map(i => [i.el, box(i.el)]);
-  const media = seen.filter(i => i.el.dataset.kind === 'media').map(i => [i.el, box(i.el)]);
+  const now = visibleItems(t), found = [];
+  if (!now) return found;
+  const { s, seen } = now;
+  const note = (kind, e, box, more) => found.push({ scene: s.id, kind, text: e ? labelOf(e) : undefined, box: box && corners(box), ...more });
+  const texts = seen.filter(i => i.el.dataset.kind === 'text').map(i => [i.el, i.el.className === 'card' ? i.el.getBoundingClientRect() : inkBox(i.el)]);
+  const media = seen.filter(i => i.el.dataset.kind === 'media').map(i => [i.el, i.el.getBoundingClientRect()]);
   const shared = (a, b) => Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
   texts.forEach(([e, r], i) => {
-    if (r.left < 0 || r.top < 0 || r.right > W || r.bottom > H) found.push(`${name(e)} leaves the picture`);
-    else if (PORTRAIT && !e.dataset.outside && (r.left < SAFE.x - 2 || r.top < SAFE.y - 2 || r.right > SAFE.x + SAFE.w + 2 || r.bottom > SAFE.y + SAFE.h + 2)) found.push(`${name(e)} is outside the safe area, buttons or captions may cover it`);
-    if (e.scrollWidth > e.clientWidth + 2 && e.style.width) found.push(`${name(e)} is wider than its box`);
+    const area = PORTRAIT && !e.dataset.outside ? [SAFE.x, SAFE.y, SAFE.x + SAFE.w, SAFE.y + SAFE.h] : [0, 0, W, H];
+    const over = [area[0] - r.left, area[1] - r.top, r.right - area[2], r.bottom - area[3]].map(v => Math.max(0, v));
+    if (Math.max(...over) > 2) note('outside', e, r, { over });
+    const size = parseFloat(getComputedStyle(e).fontSize);
+    if (size < 34) note('small', e, r, { value: Math.round(size) });
     if (e.dataset.overlap) return;
-    for (const [f, q] of texts.slice(i + 1)) if (!f.dataset.overlap && shared(r, q) > 0.01 * Math.min(r.width * r.height, q.width * q.height)) found.push(`${name(e)} overlaps ${name(f)}`);
-    for (const [f, q] of media) { const part = shared(r, q) / (r.width * r.height); if (!f.dataset.overlap && part > 0.01 && part < 0.99) found.push(`${name(e)} runs over the edge of a picture`); }
+    for (const [f, q] of texts.slice(i + 1)) if (!f.dataset.overlap && shared(r, q) > 0.01 * Math.min(r.width * r.height, q.width * q.height)) note('overlap', e, r, { other: labelOf(f) });
+    for (const [f, q] of media) { const part = shared(r, q) / (r.width * r.height); if (!f.dataset.overlap && part > 0.01 && part < 0.99) note('edge', e, r); }
+    if (hiddenShare(e, r) > 0.1) note('covered', e, r);
   });
-  if (!seen.length && t > s.start + 0.3 && t < s.end) found.push('nothing is visible');
-  return found.map(f => `${s.id}: ${f}`);
+  if (!seen.length && t > s.start + 0.3 && t < s.end) note('empty');
+  return found;
 }
+
+/** Share of a text that lies behind something painted, e.g. a flying tile. */
+function hiddenShare(e, r) {
+  let hits = 0, all = 0;
+  for (let i = 0; i < 12; i++) for (let j = 0; j < 3; j++) {
+    const x = r.left + r.width * (i + 0.5) / 12, y = r.top + r.height * (j + 0.5) / 3;
+    if (x < 0 || y < 0 || x >= W || y >= H) continue;
+    all++;
+    for (const front of document.elementsFromPoint(x, y)) {
+      if (front === e || e.contains(front)) break;
+      if (front.contains(e) || front.closest('[data-kind=text]')) continue;        // text on text is reported as overlap
+      const c = getComputedStyle(front), shape = front instanceof SVGGeometryElement;
+      const painted = front instanceof HTMLImageElement || c.backgroundImage !== 'none' || !/, 0\)$|transparent/.test(c.backgroundColor) || (shape && (c.fill !== 'none' || c.stroke !== 'none'));
+      if (painted && opacityOf(front) > 0.3) { hits++; break; }
+    }
+  }
+  return all ? hits / all : 0;
+}
+
+/** Fully visible pieces of text with their colour, for measuring the contrast. Dimmed text is dimmed on purpose. */
+function textPieces(t) {
+  const pieces = [], now = visibleItems(t);                                // null while one scene covers another
+  for (const s of now ? [now.s] : []) {
+    for (const { el } of s.items) {
+      if (el.dataset.kind !== 'text' || opacityOf(el) < 0.9) continue;
+      const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      for (let node; node = walker.nextNode();) {
+        if (!node.data.trim() || opacityOf(node.parentElement) < 0.9) continue;
+        const canvas = document.createElement('canvas').getContext('2d', { willReadFrequently: true }), range = document.createRange();
+        canvas.fillStyle = getComputedStyle(node.parentElement).color;             // any CSS colour -> rgb
+        canvas.fillRect(0, 0, 1, 1);
+        range.selectNodeContents(node);
+        const color = [...canvas.getImageData(0, 0, 1, 1).data].slice(0, 3);
+        for (const r of range.getClientRects()) if (r.width > 4) pieces.push({ text: labelOf(el), color, box: [r.left, r.top + r.height * 0.2, r.right, r.bottom - r.height * 0.2] });
+      }
+    }
+  }
+  return pieces;
+}
+
+/** Texts that leave before they can be read. Sentences that follow the voice are exempt. */
+function shortTexts(wordsPerSecond) {
+  const found = [];
+  for (const s of live) for (const i of s.items) {
+    if (i.el.dataset.kind !== 'text' || i.el.querySelector('.w')) continue;
+    const time = (i.until ?? (s.last ? film.duration : s.out + FADE / 2)) - i.at, need = Math.max(1, labelWords(i.el) / wordsPerSecond);
+    if (time < need) found.push({ scene: s.id, kind: 'short', text: labelOf(i.el), t: i.at + time / 2, value: Math.round(time * 10) / 10, other: Math.round(need * 10) / 10 });
+  }
+  return found;
+}
+const labelWords = e => e.textContent.trim().split(/\s+/).length;

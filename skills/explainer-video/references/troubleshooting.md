@@ -12,6 +12,8 @@
 | Low match for every take | Wrong `language` in `project.json`, or abbreviations without `{say: …}`. |
 | Words appear slightly off | The recogniser missed a word and its time was estimated. Use another take, or add a small offset to `s.at(…)`. |
 | A scene ends abruptly | Raise `gap` in `project.json`. |
+| `No fonts yet` | Ask the user for the fonts, then run `get_fonts.py`. |
+| `is not in the catalogue` | Check the spelling at fontsource.org, or use a font file. |
 | Closing titles are cut off | Raise `outro`. |
 | Rendering uses too much memory | Lower `--workers`. Each worker is one browser. |
 | Colours look washed out | Use `render.py`. It converts the colour range that players expect. |

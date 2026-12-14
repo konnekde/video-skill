@@ -19,7 +19,7 @@ Every scene is built twice, for landscape (1920x1080) and portrait (1080x1920):
 | `pick(a, b)` | `a` in landscape, `b` in portrait. Works for numbers and whole option objects. |
 | `SAFE.x`, `.y`, `.w`, `.h` | Area that no chosen platform covers with buttons or captions |
 
-Landscape usually puts text on the left and the picture on the right. Portrait puts them one above the other inside `SAFE`: for example the headline at `SAFE.y` and the picture below it. Rows of three or more become columns or a grid. The lower third of the portrait picture is covered by captions in most apps, so use it only for the lower part of pictures or for background.
+Landscape usually puts text on the left and the picture on the right. Portrait puts the text at the top of `SAFE` and the picture below it, because captions cover the lower third in most apps. Rows of three or more become columns or a grid. More rules are in `layout-checks.md`.
 
 ## Times
 
@@ -79,7 +79,7 @@ Never leave a scene empty while the voice speaks, and never show a text long bef
 
 ## Pictures
 
-- Copy pictures into the project's `assets/` folder and use relative paths.
+- Import material with `import_assets.py` and use the names it prints: `s.image('assets/couple.jpg', …)`. `assets/index.json` lists sizes, lengths and originals.
 - `focus` is where the camera looks, as a share of the picture: `[[0.5, 0.3], [0.5, 0.4]]`. Put it on faces. The camera cannot leave the picture, but it can cut off a head.
 - For text over a picture, put a dark gradient between them with `s.add(element, o, 'background')`.
 - Supplied pictures often contain frames, captions or logos. Crop them with a separate copy, and never change the original.
@@ -94,7 +94,7 @@ Then use `s.clip('steps', {x, y, w, at})`. The clip has no sound. Look at its fr
 
 ## Layout rules
 
-- Keep all text inside `SAFE`, in both formats.
+- Keep all text inside `SAFE`, in both formats. `measure_layout.py` checks this and seven other things.
 - Text sizes in both formats: headline 84 to 130, keyword 56 to 96, small text at least 34.
 - Give a text `until` when another one takes its place. Overlaps happen mostly at these changes.
 - Translated text is often a third longer. Check the widest line.
@@ -104,4 +104,13 @@ Then use `s.clip('steps', {x, y, w, at})`. The clip has no sound. Look at its fr
 
 Set the colours in `film.html` under `:root`. Take background and accent from the user's pictures, so that they look at home. One accent colour is enough.
 
-The bundled fonts (Cormorant Garamond and Lato, SIL Open Font License) cover Western European languages. For Cyrillic, Chinese, Japanese or Korean, add a font with those characters to `fonts/` and register it in `film.html`.
+Fonts are the user's choice and are installed with `get_fonts.py`. Use them as `var(--head)` and `var(--body)`. The script picks the letters for the video's language and stops if a font has none for it. Pairs you can suggest, all under the SIL Open Font License:
+
+| Headings | Body | Effect |
+|---|---|---|
+| Cormorant Garamond | Lato | Elegant, cultural |
+| Playfair Display | Source Sans 3 | Editorial, classic |
+| Space Grotesk | Inter | Technical, modern |
+| Poppins | Nunito | Friendly, round |
+
+The example scenes are sized for narrow fonts such as Cormorant Garamond. Wider fonts need smaller sizes, which the layout check will show.

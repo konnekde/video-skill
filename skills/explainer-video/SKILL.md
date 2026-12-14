@@ -24,17 +24,22 @@ If a step fails, read `references/troubleshooting.md` first.
 
 ### 1. Understand the material
 
-Read the source text completely. Open every supplied picture. For clips, extract and view a few frames. Only then plan.
+Read the source text completely. Look at all pictures and clips before you plan: `import_assets.py` (step 2) makes an overview of them.
 
-Ask the user everything that is open in one go, leaving out what is already clear:
+Ask the user everything that is open in one go, leaving out what they have already answered. The first six are always needed, so never settle them silently:
 
+- **Material folder.** In which folder are the pictures, clips, logos and music? Or is there no material?
+- **Work folder.** Where shall the project and the finished videos go? Suggest a place, for example `<source folder>/video`, but let the user decide.
+- **Source text.** Which text is the video based on? If one was supplied, name it and confirm that nothing else counts as a source. If there is none, ask for it instead of writing the content yourself.
+- **Fonts.** Which fonts does the user want for headings and body text? They may have brand fonts (ask for the files and what the licence allows). If they have no preference, suggest two or three pairs that suit the topic, and let them choose. None are bundled.
+- **Licence.** Who owns the text and the other material, and may it be used in a video? Under which licence should the finished video appear, for example all rights reserved or CC BY 4.0?
 - **Platforms.** Ask where the video will be posted: YouTube, Instagram, Facebook, LinkedIn, TikTok, or all of them (default). The answer sets the length, and how much of the portrait picture must stay free for buttons and captions. Read `references/platforms.md`.
 - **Use of each asset.** If you would leave a supplied picture or clip out, say so now and why. Users notice a missing asset and rightly ask about it.
 - **Rights and consent**, if recognisable people or other people's material appear. See `references/rights.md`.
 - **Language** and **voice** (male, female, mood).
 - **Music**: none, soft pad, clave, or the user's own file.
 
-If the user does not want questions, choose sensible defaults and name them in the hand-over. Never guess consent: leave the material out instead.
+If the user does not want questions, choose sensible defaults (material from the folder of the source text, work in a new subfolder `video` there, Cormorant Garamond with Lato) and name them in the hand-over. Never guess consent or licences: leave the material out, or list the licence as open.
 
 ### 2. Create the project and write the script
 
@@ -42,7 +47,19 @@ If the user does not want questions, choose sensible defaults and name them in t
 $PY <skill>/scripts/new_project.py <folder> --title "…" --language German --platforms youtube,instagram
 ```
 
-Leave out `--platforms` for all five. The new folder contains a small working example film about honeycombs. Replace its content in `script.md`, `voices.json` and `scenes.js`.
+`<folder>` is the work folder the user named, new or empty. Leave out `--platforms` for all five. Then import the material, record the answers and install the chosen fonts:
+
+```bash
+$PY <skill>/scripts/import_assets.py <folder> <material folder>    # then look at <folder>/assets/overview-*.png
+# project.json: "source": {"text": "concept.md by …", "licence": "own work"}, "video_licence": "CC BY 4.0"
+$PY <skill>/scripts/get_fonts.py <folder> --heading "Cormorant Garamond" --body "Lato"
+```
+
+`import_assets.py` copies, so the originals stay as they are. It reports files it cannot use and lists texts that may be the source. Run it again when the user adds material.
+
+`get_fonts.py` accepts any name from fontsource.org or the path of a font file. It saves the licence texts next to the fonts. Rendering does not start without fonts.
+
+The new folder contains a small working example film about honeycombs. Replace its content in `script.md`, `voices.json` and `scenes.js`.
 
 `script.md` holds one heading per scene and one `- ` line per spoken sentence:
 
@@ -64,6 +81,8 @@ Picture: what is on screen and what moves.
 
 | Key | Meaning |
 |---|---|
+| `source`, `video_licence` | Text the film is based on, its licence, and the licence of the film. `check_video.py` reports them as open while they are empty. |
+| `fonts` | Written by `get_fonts.py` |
 | `platforms` | Where the film will be posted |
 | `voice` | Name of the file in `voice/` |
 | `pace` | Desired and highest words per minute |
@@ -100,8 +119,10 @@ Write the remaining scenes in `scenes.js` (read `references/animation.md` for th
 After every change to `scenes.js`:
 
 1. Run `render.py … --stills auto`.
-2. Open the contact sheets of both formats and look at them. They show the end of each sentence. For moments in between, such as changes and camera moves, use `--stills 3,12.5,27`. The layout check finds cut-off text, overlaps, empty scenes and portrait text that buttons or captions may cover. It does not find cropped heads, weak contrast or a picture that contradicts the sentence.
-3. Fix, then repeat until both are clean.
+2. Open the contact sheets of both formats and look at them. They show the end of each sentence. For moments in between, such as changes and camera moves, use `--stills 3,12.5,27`.
+3. Read the layout findings. The same command runs `measure_layout.py`, which measures both versions four times per second: text that buttons or captions may cover, overlaps, weak contrast, text behind something, text that is too small or shown too briefly, and empty moments. Open the marked pictures in `build/…/layout/`. `references/layout-checks.md` explains each finding and its usual fix.
+4. Look yourself for what cannot be measured: cropped heads, hard edges in light or gradients, a picture that contradicts the sentence.
+5. Fix, then repeat until there are 0 findings and the sheets look right. If you keep a finding on purpose, tell the user.
 
 ### 5. Render and check
 
@@ -112,7 +133,7 @@ $PY <skill>/scripts/check_video.py <project> talk
 
 Both `mix_audio.py` and `check_video.py` list every chosen platform with `ok`, `note` or `CHECK`. If the portrait version is slightly too long, shorten it with `adjust`: first pauses and closing titles, then `speed` up to about 1.05. If that is not enough, agree with the user which scenes to `skip`. Never drop content silently.
 
-`check_video.py` listens to the finished file with speech recognition and compares it with the script. It also looks for black gaps, long silence and wrong levels. It also lists each passage that was heard differently (`LISTEN`). Judge these one by one with `references/voice.md`, even when the match is high: a single mispronounced word barely changes the score.
+`check_video.py` listens to the finished file with speech recognition and compares it with the script. It looks for black gaps, long silence and wrong levels, and complains if the layout was not measured since the last change. It also lists each passage that was heard differently (`LISTEN`). Judge these one by one with `references/voice.md`, even when the match is high: a single mispronounced word barely changes the score.
 
 Use a new name for each version (`talk_v2`). The renderer refuses to overwrite, so the user can always compare or go back.
 
@@ -123,7 +144,7 @@ Tell the user:
 - where both versions are, with length and size
 - which version suits which of their platforms, and every `note` from the check
 - which sentences were added, and which assets were left out and why
-- which rights or consents are still open before publishing
+- the fonts used, the licence of the video, and which rights or consents are still open before publishing
 - that you checked pictures, levels and wording, but cannot hear the voice or music
 
 Leave `subtitles.srt` in `build/full/<format>/` and mention it. A subtitle file with the video's name next to the video is switched on automatically by many players, which annoys people who did not ask for it.
@@ -136,14 +157,17 @@ Leave `subtitles.srt` in `build/full/<format>/` and mention it. A subtitle file 
 | A take sounds odd | `speak.py --only s03 --force --seed 200` adds new takes. `mix_audio.py --take s03=101` picks the take `takes/s03_101.wav`. |
 | Voice unnatural or rushed | Design a new voice, or change `pace` in `project.json`. See `references/voice.md`. |
 | Music too loud or shrill | Lower `music.gain`, change `music.style`, or use `"none"`. |
+| Other fonts | `get_fonts.py` again, then stills: other fonts need other widths. |
 | Other platforms | Change `platforms` in `project.json`, then run `mix_audio.py`, stills and render again: the safe area may differ. |
-| Add a picture or clip | `references/animation.md`, sections on pictures and clips. |
+| Is it ready for another platform? | `measure_layout.py <project> --platforms tiktok` measures without changing the project. |
+| Add a picture or clip | `import_assets.py` again, then `references/animation.md`, sections on pictures and clips. |
 
 Users may edit project files between turns, so read the current state before you change something.
 
 ## Reference files
 
 - `references/animation.md`: functions for `scenes.js`, picture ideas, layout rules. Read before writing scenes.
+- `references/layout-checks.md`: what `measure_layout.py` finds, how to fix it, and how to arrange portrait scenes. Read before writing portrait scenes and when there are findings.
 - `references/platforms.md`: which version goes where, limits with sources, safe area. Read when planning the length and before the hand-over.
 - `references/voice.md`: voice descriptions, pace, pronunciation, using a recorded voice.
 - `references/rights.md`: consent, credits, labelling the AI voice. Read when people or other people's material appear, and before publishing.

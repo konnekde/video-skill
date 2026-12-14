@@ -56,7 +56,7 @@ scene('s03', { stage: true }, s => {
   });
   const line = { x: SAFE.x, w: SAFE.w, size: 130, align: 'center', until: s.at(1) - 0.4 };
   s.text('Less wall', { ...line, y: middle - 150, at: s.at(0) });
-  s.text('<span class="accent">less wax</span>', { ...line, y: middle, at: s.at(0, 'less', 1) });
+  s.text('<span class="accent">less wax</span>', { ...line, y: middle, at: s.at(0, 'less', 1) - 0.3 });
   s.words(1, { x: SAFE.x, w: SAFE.w, y: middle - pick(105, 160), size: 96, align: 'center' });
   s.credits([['Why honeycombs are hexagonal', 84, 'var(--accent)'], ['Voice: AI-generated', 34, 'var(--muted)']]);
 });

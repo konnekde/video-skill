@@ -2,12 +2,8 @@
 <html>
 <head>
 <meta charset="utf-8">
+<link rel="stylesheet" href="fonts/fonts.css">
 <style>
-@font-face{font-family:Head;font-weight:600;src:url(fonts/cormorant-garamond-latin-600-normal.woff2)}
-@font-face{font-family:Head;font-weight:700;src:url(fonts/cormorant-garamond-latin-700-normal.woff2)}
-@font-face{font-family:Head;font-style:italic;font-weight:600;src:url(fonts/cormorant-garamond-latin-600-italic.woff2)}
-@font-face{font-family:Body;font-weight:400;src:url(fonts/lato-latin-400-normal.woff2)}
-@font-face{font-family:Body;font-weight:700;src:url(fonts/lato-latin-700-normal.woff2)}
 /* Theme: take these colours from the supplied pictures. */
 :root{--bg:#0d1417;--spot:#2c4650;--fg:#f6f1e6;--muted:#b9c4c6;--accent:#ffb84d;
  --head:Head,"Noto Serif","Noto Serif CJK SC",serif;--body:Body,"Noto Sans","Noto Sans CJK SC",sans-serif}
@@ -24,6 +20,8 @@ body{overflow:hidden;background:var(--bg);color:var(--fg);font-family:var(--head
  font-weight:700;line-height:1.12;hyphens:auto;box-shadow:0 30px 60px #0008}
 .card:before{content:"";display:block;width:60px;height:5px;margin-bottom:28px;background:var(--accent)}
 .accent{color:var(--accent)}
+/* measure_layout.py hides the letters to see what is behind them */
+.no-ink .text,.no-ink .text *,.no-ink .card,.no-ink .card *{color:transparent!important;text-shadow:none!important}
 svg{position:absolute;overflow:visible}
 </style>
 </head>
