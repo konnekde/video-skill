@@ -8,8 +8,35 @@ test-workspace/
 *.mp4
 *.mov
 *.webm
+*.mkv
+*.m4v
+*.avi
 *.wav
 *.mp3
+*.m4a
+*.flac
+*.ogg
+*.woff
+*.woff2
+*.ttf
+*.otf
+*.png
+*.jpg
+*.jpeg
+*.gif
+*.webp
+*.heic
 
-# Local Claude Code data
+# Pictures for the README and the plugin icon are allowed, as in .github/workflows/ci.yml
+!docs/**/*.png
+!docs/**/*.jpg
+!docs/**/*.jpeg
+!docs/**/*.gif
+!docs/**/*.webp
+!.claude-plugin/icon.png
+!.claude-plugin/icon.jpg
+
+# Local Claude Code data and editor settings
 .claude/
+.idea/
+.vscode/
