@@ -1,6 +1,6 @@
 {
   "name": "explainer-video",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Turns a text plus optional pictures and clips into a narrated, animated explainer video. Runs locally, with an optional voice from Mistral Studio.",
   "author": {
     "name": "konnekde",
