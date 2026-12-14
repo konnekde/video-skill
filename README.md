@@ -59,6 +59,16 @@ $PY scripts/render.py ~/honeycomb --out honeycomb      # honeycomb_landscape.mp4
 $PY scripts/check_video.py ~/honeycomb honeycomb
 ```
 
+## Contributing
+
+Install [gitleaks](https://github.com/gitleaks/gitleaks), then switch on the pre-commit hook once per clone. It refuses commits that contain API keys, tokens, passwords or private keys:
+
+```bash
+ln -s ../../.githooks/pre-commit .git/hooks/pre-commit
+```
+
+The same scan runs on GitHub over the whole history, and nothing is released if it finds something.
+
 ## Releases
 
 Every push to `main` that passes the checks is released. The release job bumps the version in `.claude-plugin/plugin.json` from the commit messages since the last tag, commits it, tags `vX.Y.Z` and creates a GitHub release:

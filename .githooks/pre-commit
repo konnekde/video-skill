@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# Refuses a commit that contains a secret (API key, token, password, private key).
+# Install once per clone: ln -s ../../.githooks/pre-commit .git/hooks/pre-commit
+if ! command -v gitleaks > /dev/null; then
+  echo "pre-commit: gitleaks is missing, so this commit cannot be checked for secrets." >&2
+  echo "Install it from https://github.com/gitleaks/gitleaks and commit again." >&2
+  exit 1
+fi
+if ! gitleaks git --pre-commit --staged --redact --no-banner --verbose .; then
+  echo "pre-commit: commit refused, see the finding or error above. Remove the secret, stage the file again and commit." >&2
+  exit 1
+fi

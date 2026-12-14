@@ -13,6 +13,8 @@ env:
   # The version the plugin was checked with; raise it on purpose.
   CLAUDE_CODE_VERSION: 2.1.346
   DISABLE_AUTOUPDATER: '1'
+  GITLEAKS_VERSION: 8.30.1
+  GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
 
 jobs:
   check:
@@ -20,6 +22,17 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0   # the secret scan reads the whole history
+
+      # The same scan as .githooks/pre-commit, for commits made without the hook.
+      - name: Scan for secrets
+        run: |
+          curl -sSfL -o "$RUNNER_TEMP/gitleaks.tar.gz" \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          echo "$GITLEAKS_SHA256  $RUNNER_TEMP/gitleaks.tar.gz" | sha256sum --check
+          tar -xzf "$RUNNER_TEMP/gitleaks.tar.gz" -C "$RUNNER_TEMP" gitleaks
+          "$RUNNER_TEMP/gitleaks" git --redact --no-banner --verbose .
 
       - uses: actions/setup-node@v7
         with:
@@ -44,6 +57,7 @@ jobs:
           python3 -m compileall -q skills
           git ls-files -z '*.js' | xargs -0 -n 1 node --check
           git ls-files -z '*.sh' | xargs -0 -n 1 bash -n
+          bash -n .githooks/pre-commit
           git ls-files -z '*.json' | xargs -0 -n 1 jq empty
 
       # Videos, sounds and fonts never belong in the repository. Pictures are
