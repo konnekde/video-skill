@@ -11,7 +11,7 @@ Contents: local or Mistral, Mistral Studio, another voice service, how the local
 | Where | This computer, Qwen3-TTS | Mistral's servers, Voxtral TTS 3 (public preview) |
 | Needs | About 17 GB and ideally an NVIDIA card | Account, API key and internet, setup with about 1 GB |
 | Cost | None | $13 per million characters. Three minutes with three takes: about 10 cents. |
-| Data | Stays here | The script, and the reference recording if one is used, are sent to Mistral |
+| Data | The voice model runs here and sends nothing | The script, and the reference recording if one is used, are sent to Mistral |
 | Voice | Designed from a description | Chosen from a list, or copied from a reference recording |
 
 Prices and voices were checked on 2026-12-14 at docs.mistral.ai.

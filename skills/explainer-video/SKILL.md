@@ -36,7 +36,7 @@ Ask the user everything that is open in one go, leaving out what they have alrea
 - **Fonts.** Which fonts does the user want for headings and body text? They may have brand fonts (ask for the files and what the licence allows). If they have no preference, suggest two or three pairs that suit the topic, and let them choose. None are bundled.
 - **Licence.** Who owns the text and the other material, and may it be used in a video? Under which licence should the finished video appear, for example all rights reserved or CC BY 4.0?
 - **Platforms.** Ask where the video will be posted: YouTube, Instagram, Facebook, LinkedIn, TikTok, or all of them (default). The answer sets the length, and how much of the portrait picture must stay free for buttons and captions. Read `references/platforms.md`.
-- **Who speaks.** Let the user choose: the **local model** (free, private, about 17 GB, ideally an NVIDIA card) or **Mistral Studio** (API key, a few cents, no big download, but the script is sent to Mistral). Other services are not supported yet. If the user names one, say so, and see `references/voice.md`.
+- **Who speaks.** Let the user choose: the **local model** (free, no voice service involved, about 17 GB, ideally an NVIDIA card) or **Mistral Studio** (API key, a few cents, no big download, but the script is sent to Mistral). Other services are not supported yet. If the user names one, say so, and see `references/voice.md`.
 - **Use of each asset.** If you would leave a supplied picture or clip out, say so now and why. Users notice a missing asset and rightly ask about it.
 - **Rights and consent**, if recognisable people or other people's material appear. See `references/rights.md`.
 - **Language** and **voice** (male, female, mood).
