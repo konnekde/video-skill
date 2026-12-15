@@ -114,7 +114,7 @@ Claude also tells you what was added or left out, and which rights are still ope
 
 | File | Content |
 |---|---|
-| `project.json` | Settings: language, platforms, voice, pace, music, pauses |
+| `project.json` | Settings: language, platforms, voice, delivery (Mistral: mood, pace, expressiveness, pronunciation), pace, music, pauses |
 | `script.md` | Spoken text and picture ideas |
 | `voices.json` | Descriptions of designed voices and the sample text |
 | `scenes.js` | The animation |
@@ -215,6 +215,7 @@ Tell Claude what to change. Only what is affected is made again, and earlier ver
 |---|---|
 | "Sentence two in scene 3 is wrong" | Scene 3 is recorded again, both videos are rendered |
 | "The voice is too fast" | New pace, or another voice |
+| "The voice sounds flat" or "more like a documentary" | With Mistral: other `delivery` settings (emotion, pace, expressiveness), see `references/voice.md` |
 | "Use Mistral instead of the local voice" | All scenes are recorded again, the animation follows the new word times |
 | "The music is annoying" | Quieter, another style, or none |
 | "I also want it on TikTok" | Length and layout are checked for TikTok |

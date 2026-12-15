@@ -16,7 +16,7 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-from project_files import LANGUAGES, add_takes, load_project, read_json, scenes_to_record
+from project_files import LANGUAGES, add_takes, load_project, load_scenes, read_json, scenes_to_record
 
 PROXY = f"http://127.0.0.1:{os.environ.get('MISTRAL_PROXY_PORT') or 8377}"
 START = f'node "{Path(__file__).resolve().parent / "mistral_proxy.js"}"'
@@ -77,6 +77,63 @@ def voice_of(folder, voice):
     return dict(ref_audio=base64.b64encode(audio).decode()), hashlib.sha256(audio).hexdigest()
 
 
+EMOTIONS = set("""amused angry anxious apologetic appreciative assertive bored calm confident confused critical curious determined
+disappointed disgusted excited frustrated grateful happy hopeful playful proud reflective resigned sad sarcastic skeptical
+somber surprised tense tired urgent warm wistful""".split())  # docs.mistral.ai/studio/audio/text-to-speech/emotion-tags, 2026-12-15
+PACES = {"very-slow", "slow", "moderate", "fast", "very-fast"}
+DELIVERY_KEYS = {"expressiveness", "tags", "scenes", "pronunciation"}
+
+
+def check_tags(tags, where):
+    """Mistral ignores unknown tag values without a word, so a typo would only be heard later."""
+    if not isinstance(tags, str):
+        raise VoiceError(f'project.json delivery {where}: tags must be text such as "[emotion=warm][pace=moderate]"')
+    for kind, value in re.findall(r"\[(\w+)=([^\]]*)\]", tags):
+        if value not in (EMOTIONS if kind == "emotion" else PACES if kind == "pace" else {value}) or kind not in ("emotion", "pace"):
+            raise VoiceError(f"project.json delivery {where}: [{kind}={value}] is not a Mistral tag. "
+                             f"emotion: {' '.join(sorted(EMOTIONS))}. pace: {' '.join(sorted(PACES))}")
+    if re.sub(r"\[[^\]]*\]", "", tags).strip():
+        raise VoiceError(f"project.json delivery {where}: only [emotion=...] and [pace=...] belong in tags")
+
+
+def delivery_of(config):
+    """Checks the optional "delivery" block of project.json. Returns (global settings, tags per scene, request fields)."""
+    block = config.get("delivery") or {}
+    if unknown := set(block) - DELIVERY_KEYS:
+        raise VoiceError(f"project.json delivery: unknown {', '.join(sorted(unknown))}. Known: {', '.join(sorted(DELIVERY_KEYS))}")
+    fields = {}
+    if "expressiveness" in block:
+        value = block["expressiveness"]
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or not 1 <= value <= 5:
+            raise VoiceError("project.json delivery expressiveness must be a number from 1.0 to 5.0")
+        fields["expressiveness"] = value
+    hints = block.get("pronunciation")
+    if hints is not None:
+        if not isinstance(hints, dict) or not all(isinstance(v, list) and v and all(isinstance(x, str) for x in v) for v in hints.values()):
+            raise VoiceError('project.json delivery pronunciation must look like {"word": ["k", "ɔ", "n"]}: one list of phonemes per word')
+        fields["phoneme_hints"] = hints
+    check_tags(block.get("tags", ""), "tags")
+    scenes = block.get("scenes") or {}
+    for scene_id, tags in scenes.items():
+        check_tags(tags, f"scenes.{scene_id}")
+    return block.get("tags", ""), scenes, fields
+
+
+def scene_delivery(config, scene_id):
+    """(tags written before the text, request fields) for one scene. A scene entry replaces the project tags."""
+    tags, scenes, fields = delivery_of(config)
+    return scenes.get(scene_id, tags), fields
+
+
+def spoken(tags, text, fields):
+    """The request text and the extra fields. Hints are sent only with texts that contain their words."""
+    fields = dict(fields)
+    if "phoneme_hints" in fields:
+        fields["phoneme_hints"] = {w: p for w, p in fields["phoneme_hints"].items() if w in text}
+        fields = {k: v for k, v in fields.items() if v}
+    return (f"{tags} {text}" if tags else text), fields
+
+
 def speak(text, fields, target):
     answer = call("/v1/audio/speech", dict(model=MODEL, input=text, response_format="wav", **fields))
     audio = base64.b64decode(answer.get("audio_data") or "")
@@ -112,13 +169,17 @@ def list_voices(progress, language="", gender=""):
 
 
 def try_voices(progress, project, voices):
-    folder, _ = load_project(project)
+    folder, config = load_project(project)
     text, lines = read_json(folder / "voices.json")["text"], []
+    first = load_scenes(folder)[0]["id"]
     for n, voice in enumerate(voices, 1):
         fields, _ = voice_of(folder, voice)
+        tags, extra = scene_delivery(config, first)
+        sent, extra = spoken(tags, text, extra)
+        fields.update(extra)
         name = re.sub(r"[^A-Za-z0-9_-]+", "-", voice)
         target = folder / "voice" / f"mistral-{name}.wav"
-        speak(text, fields, target)
+        speak(sent, fields, target)
         lines.append(f"{voice}: {target}")
         progress(n, len(voices))
     return "\n".join([*lines, cost(len(text) * len(voices)), 'Set the chosen one as "voice" in project.json.'])
@@ -129,17 +190,25 @@ def record_scenes(progress, project, sample=0, only=(), takes=3, force=False):
     if config["voice_engine"] != "mistral":
         raise VoiceError('project.json has "voice_engine": "local". Set it to "mistral" if the user agreed to use Mistral.')
     fields, identity = voice_of(folder, config["voice"])
-    todo = scenes_to_record(folder, config, f"mistral|{MODEL}|{identity}", sample, only, force)
+    delivery_of(config)  # refuse a mistyped setting before anything is sent or paid for
+    todo = []
+    for scene in load_scenes(folder, sample):
+        if only and scene["id"] not in only:
+            continue
+        tags, extra = scene_delivery(config, scene["id"])
+        sure = f"mistral|{MODEL}|{identity}|{tags}|{sorted(extra.items(), key=str)}"
+        todo += [(scene["id"], text, key, tags, extra) for _, text, key in scenes_to_record(folder, config, sure, sample, [scene["id"]], force)]
     if not todo:
         return "All takes are up to date"
     lines, sent, done = [], 0, 0
-    for scene_id, text, key in todo:
+    for scene_id, text, key, tags, extra in todo:
         for _ in range(takes):
             number = 100
             while (target := folder / "takes" / f"{scene_id}_m{number}.wav").exists():
                 number += 1
             try:
-                speak(text, fields, target)
+                request, more = spoken(tags, text, extra)
+                speak(request, {**fields, **more}, target)
             except VoiceError as error:
                 raise VoiceError("\n".join([*lines, str(error), f"{done} take(s) are saved. Call again to continue."]))
             add_takes(folder, scene_id, key, [target.name])  # after every take, so nothing paid for is lost
@@ -159,8 +228,8 @@ TOOLS = {
         "project": PROJECT,
         "voices": {"type": "array", "items": {"type": "string"}, "minItems": 1, "maxItems": 5,
                    "description": "Voice IDs, or reference recordings in the project such as voice/warm.wav"}}, ["project", "voices"]),
-    "record_scenes": (record_scenes, "Records the scenes of script.md in the voice set in project.json. Scenes whose text and voice "
-                      "are unchanged are skipped. Sends the script to Mistral and costs money.", {
+    "record_scenes": (record_scenes, "Records the scenes of script.md in the voice set in project.json, with the optional \"delivery\" block (expressiveness, "
+                      "emotion and pace tags, pronunciation). Scenes whose text, voice and delivery are unchanged are skipped. Sends the script to Mistral and costs money.", {
         "project": PROJECT,
         "sample": {"type": "integer", "minimum": 0, "description": "Only the first N scenes; 0 means all"},
         "only": {"type": "array", "items": {"type": "string"}, "description": "Only these scenes, for example [\"s03\"]"},
