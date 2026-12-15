@@ -157,6 +157,46 @@ class VoiceServer(unittest.TestCase):
         self.assertIn("proxy is not running", text)
         self.assertIn("mistral_proxy.js", text)
 
+    def test_delivery_settings_reach_mistral_per_scene(self):
+        self.configure(delivery=dict(expressiveness=2.5, tags="[emotion=warm][pace=moderate]",
+                                     scenes={"s02": "[emotion=confident][pace=moderate]"},
+                                     pronunciation={"beehive": ["b", "i", "h", "aɪ", "v"]}))
+        failed, text = self.tool("record_scenes", project=str(self.project), sample=2, takes=1)
+        self.assertFalse(failed, text)
+        first, second = (body for _, body in Mistral.requests)
+        self.assertTrue(first["input"].startswith("[emotion=warm][pace=moderate] "))
+        self.assertTrue(second["input"].startswith("[emotion=confident][pace=moderate] "))
+        self.assertEqual((first["expressiveness"], first["phoneme_hints"]), (2.5, {"beehive": ["b", "i", "h", "aɪ", "v"]}))
+        self.assertNotIn("phoneme_hints", second)  # s02 does not contain the word
+        self.assertIn("up to date", self.tool("record_scenes", project=str(self.project), sample=2)[1])
+        self.configure(delivery=dict(expressiveness=2.5, tags="[emotion=warm][pace=moderate]",
+                                     scenes={"s02": "[emotion=calm][pace=slow]"},
+                                     pronunciation={"beehive": ["b", "i", "h", "aɪ", "v"]}))
+        self.tool("record_scenes", project=str(self.project), sample=2, takes=1)
+        self.assertEqual(len(Mistral.requests), 3)  # only s02 changed
+        self.assertEqual(self.takes()["s02"]["files"], ["s02_m101.wav"])
+
+    def test_without_delivery_the_request_is_as_before(self):
+        self.tool("record_scenes", project=str(self.project), sample=1, takes=1)
+        body = Mistral.requests[0][1]
+        self.assertFalse({"expressiveness", "phoneme_hints"} & set(body))
+        self.assertFalse(body["input"].startswith("["))
+
+    def test_wrong_delivery_settings_are_refused_before_anything_is_sent(self):
+        for delivery, word in [(dict(expressiveness=0.5), "expressiveness"), (dict(tags="[emotion=ecstatic]"), "ecstatic"),
+                               (dict(scenes={"s01": "[pace=quick]"}), "quick"), (dict(pronunciation={"x": "k"}), "pronunciation"),
+                               (dict(speed=2), "speed")]:
+            self.configure(delivery=delivery)
+            failed, text = self.tool("record_scenes", project=str(self.project), sample=1, takes=1)
+            self.assertTrue(failed)
+            self.assertIn(word, text)
+        self.assertEqual(Mistral.requests, [])
+
+    def test_try_voices_uses_the_delivery_too(self):
+        self.configure(delivery=dict(tags="[emotion=warm]"))
+        self.tool("try_voices", project=str(self.project), voices=["voice_591"])
+        self.assertTrue(Mistral.requests[0][1]["input"].startswith("[emotion=warm] "))
+
 
 if __name__ == "__main__":
     unittest.main()

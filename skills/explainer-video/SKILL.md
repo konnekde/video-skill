@@ -39,7 +39,7 @@ Ask the user everything that is open in one go, leaving out what they have alrea
 - **Who speaks.** Let the user choose: the **local model** (free, no voice service involved, about 17 GB, ideally an NVIDIA card) or **Mistral Studio** (API key, a few cents, no big download, but the script is sent to Mistral). Other services are not supported yet. If the user names one, say so, and see `references/voice.md`.
 - **Use of each asset.** If you would leave a supplied picture or clip out, say so now and why. Users notice a missing asset and rightly ask about it.
 - **Rights and consent**, if recognisable people or other people's material appear. See `references/rights.md`.
-- **Language** and **voice** (male, female, mood).
+- **Language** and **voice** (male, female). With Mistral Studio also the **delivery**: calm, warm, lively, like a documentary narrator? These are settings (`delivery` in `project.json`, see `references/voice.md`), not a property of the voice. Offer two or three variants to listen to.
 - **Music**: none, soft pad, clave, or the user's own file.
 
 If the user does not want questions, choose sensible defaults (material from the folder of the source text, work in a new subfolder `video` there, the local voice, Cormorant Garamond with Lato) and name them in the hand-over. Never guess consent or licences: leave the material out, or list the licence as open.
@@ -89,6 +89,7 @@ Picture: what is on screen and what moves.
 | `platforms` | Where the film will be posted |
 | `voice_engine` | `local`, or `mistral` if the user agreed to send the script to Mistral |
 | `voice` | Local: name of the file in `voice/`. Mistral: voice ID, or a reference such as `voice/warm.wav`. |
+| `delivery` | Mistral only: `expressiveness`, emotion and pace `tags`, tags per scene, `pronunciation`. See `references/voice.md`. |
 | `pace` | Desired and highest words per minute |
 | `music` | `style` (`none`, `pad`, `clave` or a file path) and `gain` |
 | `intro`, `gap`, `outro` | Seconds before the first word, between scenes, after the last word. The defaults add about 8 s in total, so shorten them for very short videos. |
@@ -161,7 +162,7 @@ Leave `subtitles.srt` in `build/full/<format>/` and mention it. A subtitle file 
 |---|---|
 | One sentence is wrong | Edit `script.md`, then `speak.py`, `mix_audio.py`, stills, render. Check that on-screen text uses the new wording too. |
 | A take sounds odd | `speak.py --only s03 --force --seed 200` adds new takes. `mix_audio.py --take s03=101` picks the take `takes/s03_101.wav`. |
-| Voice unnatural or rushed | Design a new voice, or change `pace` in `project.json`. See `references/voice.md`. |
+| Voice unnatural, lifeless or rushed | Mistral: change `delivery` first (emotion, pace, expressiveness). Local: design a new voice, or change `pace` in `project.json`. See `references/voice.md`. |
 | Local voice instead of Mistral, or the other way round | Change `voice_engine` and `voice`, record again, then `mix_audio.py`, stills, render. Older takes stay on disk. |
 | Music too loud or shrill | Lower `music.gain`, change `music.style`, or use `"none"`. |
 | Other fonts | `get_fonts.py` again, then stills: other fonts need other widths. |
@@ -176,6 +177,6 @@ Users may edit project files between turns, so read the current state before you
 - `references/animation.md`: functions for `scenes.js`, picture ideas, layout rules. Read before writing scenes.
 - `references/layout-checks.md`: what `measure_layout.py` finds, how to fix it, and how to arrange portrait scenes. Read before writing portrait scenes and when there are findings.
 - `references/platforms.md`: which version goes where, limits with sources, safe area. Read when planning the length and before the hand-over.
-- `references/voice.md`: local voice or Mistral Studio, voice descriptions, pace, pronunciation, using a recorded voice.
+- `references/voice.md`: local voice or Mistral Studio, delivery settings, voice descriptions, pace, pronunciation, using a recorded voice.
 - `references/rights.md`: consent, credits, labelling the AI voice. Read when people or other people's material appear, and before publishing.
 - `references/troubleshooting.md`: known errors and their fixes.

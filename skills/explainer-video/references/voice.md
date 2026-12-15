@@ -1,6 +1,6 @@
 # Voice
 
-Contents: local or Mistral, Mistral Studio, another voice service, how the local voice works, describing a voice, pace, pronunciation, recorded voice, music.
+Contents: local or Mistral, Mistral Studio, delivery settings (Mistral), another voice service, how the local voice works, describing a voice, pace, pronunciation, recorded voice, music.
 
 ## Local or Mistral Studio
 
@@ -25,11 +25,44 @@ The plugin brings the MCP server `mistral-voice`. Mistral's own server (`api.mis
 3. **Setup.** `setup.sh --mistral` leaves out the local voice model.
 4. **Voices.** `list_voices` with the language. Then `try_voices` with two or three of them, so the user can listen to `voice/mistral-*.wav` and choose.
 5. **project.json:** `"voice_engine": "mistral"` and `"voice": "voice_481"`.
-6. **Record.** `record_scenes` with the absolute project path and `sample: 3`, later without `sample`. Then `mix_audio.py` as usual.
+6. **Delivery.** Ask for the wanted style and set `delivery` (next section). Try it on the sample first.
+7. **Record.** `record_scenes` with the absolute project path and `sample: 3`, later without `sample`. Then `mix_audio.py` as usual.
 
-Many languages have a single ready-made voice. German, for example, has only a female one. For another voice, use a reference recording: design one with `design_voice.py` (needs the full setup) or take a recording as described below, and set `"voice": "voice/warm.wav"`. The ending `.wav` or `.mp3` makes it a reference. It must lie inside the project.
+Many languages have a single ready-made voice. German, for example, has only a female one, but the user's account may hold own voices: `list_voices` shows them. For another voice, use a reference recording: design one with `design_voice.py` (needs the full setup) or take a recording as described below, and set `"voice": "voice/warm.wav"`. The ending `.wav` or `.mp3` makes it a reference. It must lie inside the project.
 
 More takes: `record_scenes` with `only: ["s03"]` and `force: true`. Files are called `s03_m100.wav`, so `mix_audio.py --take s03=m101` picks one. Takes of the local voice stay on disk when you switch.
+
+## Delivery settings (Mistral)
+
+How the voice sounds is set by more than the voice. Mistral offers settings that change mood, strength and pace, and a voice that sounds flat or lifeless is usually solved here, not by another voice. Never tell the user the voice has no style settings. Ask for the wanted style (for example calm and warm, like a documentary narrator, or lively), offer two or three variants as samples, and let the user listen. They go into `project.json`:
+
+```json
+"delivery": {
+  "expressiveness": 2.5,
+  "tags": "[emotion=warm][pace=moderate]",
+  "scenes": {"s02": "[emotion=confident][pace=moderate]"},
+  "pronunciation": {"konnek": ["k", "ɔ", "n", "ɛ", "k"]}
+}
+```
+
+- **`expressiveness`**: 1.0 to 5.0. Higher values give stronger delivery but trade away voice similarity and stability. Start with the default, raise it if the emotion does not come through, lower it if the speech sounds forced. Very high values made takes differ from each other in a test, so keep it moderate (2 to 3) for a calm, professional style.
+- **`tags`**: one `[emotion=...]` and one `[pace=...]` tag, written before the text of every scene. They are not spoken. Emotions: amused, angry, anxious, apologetic, appreciative, assertive, bored, calm, confident, confused, critical, curious, determined, disappointed, disgusted, excited, frustrated, grateful, happy, hopeful, playful, proud, reflective, resigned, sad, sarcastic, skeptical, somber, surprised, tense, tired, urgent, warm, wistful. Pace: very-slow, slow, moderate, fast, very-fast. Mistral ignores unknown values without a word, so `record_scenes` refuses them.
+- **`scenes`**: tags for single scenes, replacing the project tags. Use it when a scene does not sound like the others, for example when the middle of a film turns "dreamy" or louder than the opening. Settings that fit the first scene do not always fit the others.
+- **`pronunciation`**: one list of phonemes (IPA, one string per phoneme) per word, sent only with scenes that contain the word. One invalid phoneme makes Mistral reject the whole request. Diphthongs and affricates are one entry (`oʊ`, `tʃ`), use ASCII `g`, and stress or length marks are not accepted. The user can also keep a list in Mistral Studio; a word there can be refused by the content filter (below), so test it.
+
+The tags are documented as tested for English only, and as untested but expected to work in French, German, Spanish, Italian, Portuguese and Hindi. For other languages, listen before recording everything. Source: docs.mistral.ai/studio/audio/text-to-speech (emotion tags, custom pronunciation), checked 2026-12-15. `instruction` (free-text style) and `conversation_history` are not available for these voices or need a preset voice, so they are not offered.
+
+Changing any of this records the affected scenes again. Takes of the old settings stay on disk.
+
+What was learned when tuning a voice:
+
+- Takes of the same settings still differ. Record several takes per scene and let the user choose by ear. Play each take right after the scene it has to match, because a scene can be good alone and still sound like another speaker next to the others.
+- Do not slow takes down much to sound calmer. A take slowed by about 7 % sounded washed out and dreamy. Set `pace.max` high enough that nothing is slowed, and use the `pace` tag instead.
+- Mistral's content filter can refuse harmless text (HTTP 403 with `guardrail_violation`, sometimes a "jailbreaking" category). Report it to the user. Do not send disguised variants without telling them. A changed spelling that the user agrees to (`{say: ...}`) is fine.
+- `{say: ...}` replaces the spoken text of the whole sentence, not just a word.
+- A brand name in the user's own spelling can be read in English. Test the name with `{say: ...}` or a pronunciation entry and listen.
+- `list_voices` shows the user's own voices as type custom. Offer those first, not only the ready-made voice.
+- Keep a short `CLAUDE.md` in the project folder with the chosen voice, model and delivery settings, so the next film sounds the same.
 
 ## Another voice service
 
